@@ -12,14 +12,21 @@ function redrawPreview(){
   })
 }
 window.addEventListener('resize',redrawPreview)
-function openEditor(tab,operator){
-  if(studio||operator&&guest||!operator&&(page!=='review'||guest&&!config.allowEdit))return
+function openEditor(tab,operator,initialDesign=null){
+  const beforeCamera=!!initialDesign
+  if(studio||operator&&guest||!operator&&(page!==(beforeCamera?'home':'review')||guest&&!config.allowEdit))return
   const kind=operator?$('previewLayout').value:layout
-  const data=copyConfig(operator?draft:edit)
+  const data=copyConfig(initialDesign||(operator?draft:edit))
   data.stickers[kind]??=[]
-  studio={operator,kind,data,shots:operator?demoShots:photos,look:operator?'Original':filter,date:operator?new Date():sessionDate,
+  const sample=operator||beforeCamera
+  studio={operator,beforeCamera,kind,data,shots:sample?demoShots:photos,look:sample?'Original':filter,date:sample?new Date():sessionDate,
     base:makeCanvas(1,1),index:data.stickers[kind].length-1,history:[],tab:null,stickerGroup:0,frameGroup:-1}
-  $('pickerTitle').textContent='Design your '+({strip:'strip',grid:'grid',single:'photo'})[kind]
+  $('pickerTitle').textContent=beforeCamera?'Choose a frame':'Design your '+({strip:'strip',grid:'grid',single:'photo'})[kind]
+  $('themePicker').classList.toggle('before-camera',beforeCamera)
+  $('frameBack').hidden=$('currentFrame').hidden=!beforeCamera
+  $('undoArt').hidden=$('cancelArt').hidden=$('artTabs').hidden=beforeCamera
+  label($('applyArt'),beforeCamera?'camera':'check',beforeCamera?'Open camera':'Apply')
+  $('artPreview').setAttribute('aria-label',beforeCamera?'Sample preview of your frame':'Print preview. Tap to move a sticker or use the arrow keys. Press Enter to select the next sticker.')
   $('themePicker').showModal()
   $('designer').dataset.layout=kind
   paintArtwork(true)
@@ -41,8 +48,9 @@ $('browseThemes').onclick=()=>openEditor('frames',true)
 $('paperEditor').onclick=()=>openEditor('templates',true)
 $('applyArt').onclick=()=>{
   if(!studio)return
-  const {operator,data,history}=studio
+  const {operator,data,history,beforeCamera}=studio
   releaseEditor()
+  if(beforeCamera){start(data);return}
   if(!history.length)return
   if(operator){
     draft=data
@@ -123,6 +131,7 @@ function paintArtwork(rebuild=false){
     layer.firstChild.style.transform='rotate('+s.angle+'deg)'
   })
   const item=selected()
+  if(studio.beforeCamera)$('currentFrame').textContent=themes[data.frame][0]
   $('enableArt').checked=data.frameArt
   $('undoArt').disabled=!studio.history.length
   $('stickerTip').textContent=item?stickerNames[item.id]+' · Drag or tap to move':'Pick a sticker to add it.'
@@ -208,12 +217,12 @@ function switchTool(tab){
   $('designer').dataset.tool=tab
   $('stickerTools').hidden=tab!=='stickers'
   $('artControls').hidden=tab==='templates'
-  $('showAccents').hidden=tab!=='frames'
+  $('showAccents').hidden=tab!=='frames'||studio.beforeCamera
   for(const el of all('#artTabs button'))el.setAttribute('aria-pressed',String(el.dataset.tool===tab))
-  const names=tab==='stickers'?stickerGroups.map(g=>g[0]):['All 60','Original',...frameCollections.slice(1)]
+  const groups=tab==='stickers'?stickerGroups.map((g,i)=>[g[0],i]):
+    [['All '+themes.length,-1],...frameCollections.map((name,i)=>[name,i]).sort((a,b)=>Number(a[1]<7)-Number(b[1]<7))]
   const key=tab==='stickers'?'stickerGroup':'frameGroup'
-  $('artGroups').replaceChildren(...names.map((name,n)=>{
-    const value=tab==='stickers'?n:n-1
+  $('artGroups').replaceChildren(...groups.map(([name,value])=>{
     const b=button(name,()=>{
       studio[key]=value
       for(const item of $('artGroups').children)item.setAttribute('aria-pressed',String(item===b))
@@ -246,14 +255,21 @@ function renderChoices(){
   }
   const templates=tab==='templates'
   const choices=templates?templatesFor(kind):themes.map((row,n)=>[n,row[0]]).filter(([i])=>frameGroup===-1||frameCollection(i)===frameGroup)
+  if(studio.beforeCamera&&frameGroup===-1){
+    // Keep the booth's preset in view and surface the newest collections first.
+    const priority=i=>i===data.frame?0:i>=60?1:2
+    choices.sort(([a],[b])=>priority(a)-priority(b))
+  }
   const renderQueue=[]
   const scratch=makeCanvas(1,1)
   const demo={...copyConfig(data),stickers:{},overlays:{},logo:null,eventName:data.eventName||'Good times'}
   for(const [id,name] of choices){
     const b=button(name,()=>{
-      rememberArt()
+      if(!studio.beforeCamera)rememberArt()
       if(templates)studio.data.templates[kind]=id
+      else if(studio.beforeCamera&&id===config.frame)studio.data=copyConfig(config)
       else applyTheme(studio.data,id)
+      studio.data.stickers[kind]??=[]
       paintArtwork(true)
     })
     b.dataset.choice=id

@@ -19,12 +19,20 @@ async function check(){
   }
   try{
     await w.waitForFunction(()=>!$('app').inert&&demoShots.length===6)
+    assert.deepEqual(await w.evaluate(()=>all('#layouts button').map(b=>b.dataset.layout)),['strip','grid','single'])
+    assert.deepEqual(await w.evaluate(()=>all('#fixed option').map(o=>o.value)),['','strip','grid','single'])
+    assert.equal(await w.locator('#microphone,#duration').count(),0)
     await w.evaluate(async()=>{
       guest=true;await call('guest',true)
       config={...copyConfig(defaults),delay:1,sounds:false}
       const old=JSON.parse(designPayload(config))
       for(const key of ['duration','skin','templates','stickers','frameArt'])delete old.design[key]
       await parseDesign(JSON.stringify(old),config)
+      for(const fixed of ['video','gif','single']){
+        old.design.fixed=fixed
+        const imported=await parseDesign(JSON.stringify(old),config)
+        if(imported.fixed!==(fixed==='single'?'single':''))throw Error('Invalid imported format')
+      }
       goHome()
     })
     await resize(1366,768)
@@ -34,7 +42,8 @@ async function check(){
       await resize(x,y)
       const metrics=await w.evaluate(()=>{
         const el=$('start').getBoundingClientRect()
-        const boxes=all('[data-layout]').map(b=>b.getBoundingClientRect())
+        const boxes=all('#layouts button').map(b=>b.getBoundingClientRect())
+        if(boxes.length!==3||Math.abs(boxes[0].left+boxes[2].right-innerWidth)>2)throw Error('Photo cards are not centered')
         return [innerWidth,innerHeight,Math.ceil(el.bottom),document.documentElement.scrollWidth,document.body.scrollHeight,
           boxes.every(b=>b.height>=44&&b.width>=44&&b.x>=0&&b.right<=innerWidth&&b.bottom<=innerHeight),
           getComputedStyle(document.body).backgroundImage.includes('velvet.png')]
@@ -44,10 +53,10 @@ async function check(){
       if(x===1366||x===768||x===680)await screenshot('formats-'+x)
     }
     await resize(1366,768)
-    await w.evaluate(()=>{config.skin='noir';paintHome(config,true);choose('video')})
+    await w.evaluate(()=>{config.skin='noir';paintHome(config,true);choose('grid')})
     await screenshot('noir')
     await w.evaluate(async()=>{
-      config.skin='match';config.sampleMode=true;goHome();$('enter').click()
+      config.skin='match';config.sampleMode=true;goHome();$('enter').click();choose('strip')
       draft=copyConfig(config);$('previewLayout').value='strip'
       await $('reuseLogo').onclick()
       if(draft.logo.width!==968)throw Error('Missing brand logo')

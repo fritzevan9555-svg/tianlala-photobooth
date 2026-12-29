@@ -7,7 +7,7 @@ const exe=path.resolve(process.env.FLASHBOX_EXE||'Flashbox/Flashbox.exe')
 async function launch(file=exe){
   const app=await _electron.launch({executablePath:file,args:['--self-test'],timeout:20000})
   const p=await app.firstWindow()
-  p.setDefaultTimeout(6900)
+  p.setDefaultTimeout(16000)
   return {app,p}
 }
 async function run(){
@@ -42,7 +42,7 @@ async function run(){
       }
       return [themes.length,set.size]
     })
-    assert.deepEqual(data,[60,60])
+    assert.deepEqual(data,[120,120])
     await select('frame','3')
     await p.fill('#eventName','Good times')
     await tab('start')
@@ -59,6 +59,9 @@ async function run(){
     await click('#saveSettings')
     await click('#enter')
     await click('#start')
+    await p.waitForSelector('#themePicker')
+    assert(await p.evaluate(()=>!liveStream&&studio.beforeCamera&&studio.shots===demoShots))
+    await click('#applyArt')
     await p.waitForFunction(()=>!document.getElementById('shutter').disabled)
     console.log('Test camera',await p.evaluate(()=>liveStream.getVideoTracks()[0].label))
     await click('#shutter')
@@ -70,7 +73,7 @@ async function run(){
     await click('#sampleMode')
     await click('#saveSettings')
     await click('#enter')
-    await click('#start');await shot('capture')
+    await click('#start');await click('#applyArt');await shot('capture')
     await click('#shutter')
     await click('#cancelRun')
     await click('#shutter')
@@ -99,7 +102,7 @@ async function run(){
     for(const type of ['single','grid']){
       await click('#enter')
       await click('[data-layout="'+type+'"]')
-      await click('#start');await click('#shutter')
+      await click('#start');await click('#applyArt');await click('#shutter')
       await p.waitForSelector('#review',{timeout:11500})
       assert.deepEqual(await p.evaluate(()=>[$('result').width,$('result').height,photos.length]),[1800,1200,type==='single'?1:4])
       await shot(type)
@@ -121,9 +124,9 @@ async function run(){
     await p.waitForFunction(()=>!!draft.background)
     await click('#saveSettings')
     await p.waitForSelector('#poster')
-    await click('#poster')
+    await click('#poster');await click('#applyArt')
     await p.waitForSelector('#capture')
-    await click('#captureBack')
+    await click('#captureBack');await click('#frameBack')
     await p.keyboard.press('Control+,')
     await p.waitForSelector('#settings')
     await tab('start');await click('#resetHome');await click('#saveSettings')

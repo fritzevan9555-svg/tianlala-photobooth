@@ -7,7 +7,7 @@ function cancelRecording(){recorderTask?.abort();recorderTask=null}
 function drawClip(surface,g,elapsed){
   if(sampleRun)showSample(Math.floor(elapsed/500)%6)
   const feed=sampleRun?$('demo'):$('video')
-  if(!sampleRun&&(!feed.videoWidth||feed.readyState<2||!liveStream?.active||liveStream.getVideoTracks()[0].muted))throw Error('The camera stopped. Try again.')
+  if(!sampleRun&&!usableFeed(feed,liveStream))throw stalledCamera()
   const w=surface.width,h=surface.height
   g.save()
   if(edit.flip&&!sampleRun){g.translate(w,0);g.scale(-1,1)}
@@ -66,19 +66,76 @@ function videoSession(surface,signal,seconds=edit?.duration||5,audio=true) {
   done.catch(()=>{})
   return {finish:()=>finish?.(),done}
 }
-function shotJPEG(image){
-  const scale=Math.min(1,2560/Math.max(image.width,image.height))
+function shotJPEG(image,limit=2560,quality=.94){
+  const scale=Math.min(1,limit/Math.max(image.width,image.height))
   const c=makeCanvas(Math.round(image.width*scale),Math.round(image.height*scale))
   const g=c.getContext('2d')
   g.drawImage(image,0,0,c.width,c.height)
-  let uri=c.toDataURL('image/jpeg',.94)
+  let uri=c.toDataURL('image/jpeg',quality)
   if(uri.length>2300000)uri=c.toDataURL('image/jpeg',.80)
   return uri
+}
+// Keep only the short burst belonging to each accepted still. A retake
+// replaces that canvas and its burst together, including during a retry.
+let liveShots=new WeakMap()
+const liveCount=15,frameMs=100
+function liveFrame(source,mirror=false,scale=1){
+  const canvas=makeCanvas(960,540),g=canvas.getContext('2d',{alpha:false})
+  if(mirror){g.translate(canvas.width,0);g.scale(-1,1)}
+  g.translate(canvas.width/2,canvas.height/2)
+  g.scale(scale,scale)
+  crop(g,source,-480,-270,960,540)
+  return canvas.toDataURL('image/jpeg',.86)
+}
+async function sampleLiveFrames(frames,first,last,ticket){
+  const startAt=performance.now()
+  for(let i=first;i<=last;i++){
+    await wait(Math.max(0,startAt+i*frameMs-performance.now()))
+    if(ticket!==runId)return
+    const feed=$('video')
+    if(!liveStream?.active||liveStream.getVideoTracks()[0]?.muted||feed.readyState<2||!feed.videoWidth)throw Error('Camera stopped')
+    frames.push(liveFrame(feed,edit.flip))
+  }
+}
+async function makeLiveAlbum(shots,valid){
+  const canvas=makeCanvas(1280,720),mini=makeCanvas(480,270)
+  const g=canvas.getContext('2d',{alpha:false}),small=mini.getContext('2d',{willReadFrequently:true})
+  const bursts=shots.map(s=>liveShots.get(s))
+  if(bursts.some(b=>b?.length!==liveCount))throw Error('Live capture is incomplete.')
+  const abort=new AbortController()
+  const gifs=[]
+  let video,deadline
+  try{
+    for(const burst of bursts){
+      const frames=[]
+      for(const uri of burst){
+        const image=await decodeImage(uri)
+        if(deadline)await wait(Math.max(0,deadline-performance.now()))
+        if(!valid())throw Error('Session ended.')
+        if(!video){
+          video=videoSession(canvas,abort.signal,bursts.length*liveCount/10,false)
+          deadline=performance.now()
+        }
+        g.drawImage(image,0,0,1280,720)
+        small.drawImage(image,0,0,480,270)
+        frames.push(small.getImageData(0,0,480,270).data)
+        deadline+=frameMs
+      }
+      // GIF encoding runs in the main process while subsequent shots play.
+      const gif=Promise.resolve(gifs.at(-1)).then(()=>{if(!valid())throw Error('Session ended.');return call('gif',frames)})
+      gif.catch(()=>{})
+      gifs.push(gif)
+    }
+    await wait(Math.max(0,deadline-performance.now()))
+    video.finish()
+    const [file,loops]=await Promise.all([video.done,Promise.all(gifs)])
+    return {gifs:loops,video:new Uint8Array(await file.blob.arrayBuffer()),format:file.ext}
+  }finally{abort.abort()}
 }
 function makeMotionAlbum(shots){
   const strip=makeCanvas(1,1)
   compose(strip,shots,'strip',edit,'Original',sessionDate)
-  return {stills:shots.map(shotJPEG),booth:strip.toDataURL('image/jpeg',.97)}
+  return {stills:shots.map(s=>shotJPEG(s)),booth:strip.toDataURL('image/jpeg',.97)}
 }
 async function recap(stills,valid){
   const shots=await Promise.all(stills.map(decodeImage))
@@ -119,6 +176,7 @@ async function recordClip(ticket){
   const session=new AbortController()
   recorderTask=session
   try{
+    if(!sampleRun&&!await freshFrame(ticket))return
     const surface=gif?makeCanvas(480,270):makeCanvas(1280,720)
     const g=surface.getContext('2d',{alpha:false,willReadFrequently:gif})
     const frames=[],durationMs=gif?3000:edit.duration*1000
@@ -183,6 +241,7 @@ async function recordClip(ticket){
     tone(1060)
   }catch(e){
     if(ticket!==runId)return
+    if(e.name==='CameraStalled'){cameraFailed(e);return}
     showError(e)
     capture(-1)
   }
@@ -341,7 +400,7 @@ async function offerDownload(sample=false){
     $('qrImage').src=qr
     $('qrImage').hidden=false
     $('qrStatus').textContent=local?'Join '+(wifi?'“'+wifi+'”':'the booth Wi-Fi')+', then scan with your phone camera.':'Scan with your phone camera. Mobile data or Wi-Fi both work.'
-    if(link.album)$('qrStatus').textContent+=' Get your layout, individual photos, video and GIF.'
+    if(link.album)$('qrStatus').textContent+=' Save individual files or download the full album.'
     if(sample)$('qrStatus').textContent=local?'Wi-Fi test · Join '+(wifi?'“'+wifi+'”':'the booth network')+' and scan to save the test image.':'Mobile data test · Turn off Wi-Fi on your phone, then scan to save the test image.'
     $('qrDone').hidden=sample||from==='detail'
     lastActive=Date.now()

@@ -30,7 +30,7 @@ async function test() {
     await a.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(1366,768))
     await capture('welcome')
     await click('settingsBtn');await click('browseThemes')
-    await p.waitForSelector('#themeGallery button:nth-child(60)',{state:'attached'})
+    await p.waitForSelector('#themeGallery button:nth-child(120)',{state:'attached'})
     await capture('presets')
     await p.locator('#themeGallery button:nth-child(14)').click()
     await click('applyArt')

@@ -4,31 +4,44 @@ const path=require('node:path')
 const fs=require('node:fs/promises')
 const assert=require('node:assert/strict')
 async function proof(){
-  const dir=path.resolve('Verification','1.2')
+  const dir=path.resolve('Verification','1.4.1')
   await fs.mkdir(dir,{recursive:true})
   const a=await _electron.launch({executablePath:path.resolve('Flashbox/Flashbox.exe'),args:['--self-test'],timeout:18000})
   try{
     const p=await a.firstWindow()
     await p.waitForFunction(()=>!$('app').inert&&demoShots.length===6)
     const out=await p.evaluate(()=>{
-      const target=makeCanvas(1500,1284),g=target.getContext('2d')
+      const target=makeCanvas(1500,2480),g=target.getContext('2d')
       g.imageSmoothingQuality='high'
       g.fillStyle='#fff6e8';g.fillRect(0,0,target.width,target.height)
       g.fillStyle='#520a10';g.fillRect(0,0,target.width,80)
       g.font='800 32px Display';g.fillStyle='#fff8ec'
       g.fillText('TIANLALA',28,52)
-      g.textAlign='right';g.font='650 21px DM';g.fillStyle='#ffda89';g.fillText('30 new photo frames',1470,50)
+      g.textAlign='right';g.font='650 21px DM';g.fillStyle='#ffda89';g.fillText('60 new photo frames',1470,50)
       const temp=makeCanvas(1,1),draft=copyConfig(defaults)
       draft.eventName='Tianlala'
       const seen=new Set()
-      for(let i=0;i<60;i++){
+      const recent=new Date()
+      if(themes.length!==120||new Set(themes.map(row=>row[0])).size!==120)throw Error('Frame catalog mismatch')
+      for(const kind of ['single','grid']){
+        const proofs=new Set()
+        for(let i=0;i<themes.length;i++){
+          applyTheme(draft,i)
+          compose(temp,demoShots,kind,draft,'Original',recent)
+          const mini=makeCanvas(216,144)
+          mini.getContext('2d').drawImage(temp,0,0,216,144)
+          proofs.add(mini.toDataURL('image/jpeg'))
+        }
+        if(proofs.size!==120)throw Error('Missing or duplicate '+kind+' frames')
+      }
+      for(let i=0;i<themes.length;i++){
         applyTheme(draft,i)
         compose(temp,demoShots,'strip',draft,'Original',new Date())
         const mini=makeCanvas(116,348)
         mini.getContext('2d').drawImage(temp,0,0,116,348)
         seen.add(mini.toDataURL('image/jpeg'))
-        if(i<30)continue
-        const x=15+(i%10)*147,y=100+Math.floor((i-30)/10)*394
+        if(i<60)continue
+        const x=15+(i%10)*147,y=100+Math.floor((i-60)/10)*394
         g.save()
         g.shadowColor='#46240a40';g.shadowBlur=10;g.shadowOffsetY=4
         g.drawImage(temp,x+15,y,116,348);g.restore()
@@ -49,10 +62,10 @@ async function proof(){
       })
       return [seen.size,target.toDataURL('image/jpeg',.95).split(',')[1],more.toDataURL('image/jpeg',.95).split(',')[1]]
     })
-    assert.equal(out[0],60)
+    assert.equal(out[0],120)
     await fs.writeFile(path.join(dir,'New-frames.jpg'),out[1],'base64')
     await fs.writeFile(path.join(dir,'Layouts.jpg'),out[2],'base64')
-    console.log('PASS 60 unique print thumbnails, new frame and layout proofs')
+    console.log('PASS 120 distinct frames per layout, 360 render checks')
   }finally{await a.close()}
 }
 proof().catch(e=>{console.error(e);process.exitCode=1})

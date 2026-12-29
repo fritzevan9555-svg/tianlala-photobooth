@@ -35,10 +35,10 @@ async function test(){
     await click('[data-choice="instant"]')
     await shot('Templates')
     await click('[data-tool="frames"]')
-    assert.equal(await p.locator('#themeGallery button').count(),60)
+    assert.equal(await p.locator('#themeGallery button').count(),120)
     await click('#artGroups button:has-text("Tea shop")')
     await click('[data-choice="30"]')
-    await shot('Frames60')
+    await shot('Frames120')
     await click('[data-tool="stickers"]')
     await click('[data-sticker="1"]')
     await click('#turnLeft');await click('#larger')
@@ -58,7 +58,7 @@ async function test(){
     assert.equal(await p.evaluate(()=>placed().length),2)
     await click('#removeSticker')
     await shot('Stickers')
-    for(const [n,group] of ['Treats','Love','Party','Garden','Pals','Sky'].entries()){
+    for(const [n,group] of ['Treats','Love','Party','Garden','Pals','Sky','Holidays','Adventures'].entries()){
       await click('#artGroups button:has-text("'+group+'")')
       assert.equal(await p.locator('[data-sticker]').count(),8)
       assert.equal(await p.locator('[data-sticker]').first().getAttribute('data-sticker'),String(n*8))
@@ -92,7 +92,7 @@ async function test(){
     })
     await click('#personalize')
     await click('#artGroups button:has-text("Love")');await click('[data-sticker="8"]')
-    await click('#themePicker .modal-foot [data-close]')
+    await click('#cancelArt')
     await p.waitForFunction(()=>!studio)
     assert(await p.evaluate(()=>edit.stickers.strip.length===1))
     await click('#personalize')
@@ -137,15 +137,15 @@ async function test(){
     assert(await p.evaluate(()=>!studio&&page==='home'&&!edit&&!$('artPreview').childElementCount&&!$('themeGallery').childElementCount))
     console.log('PASS guest isolation, cancel, idle reset, print twins and identical QR JPEG')
     const overview=await p.evaluate(()=>{
-      const sheet=makeCanvas(1200,900),g=sheet.getContext('2d')
-      g.fillStyle='#fff4e0';g.fillRect(0,0,1200,900)
+      const sheet=makeCanvas(1200,1200),g=sheet.getContext('2d')
+      g.fillStyle='#fff4e0';g.fillRect(0,0,1200,1200)
       const unique=new Set()
       for(let i=0;i<stickerNames.length;i++){
         const tile=stickerImage(i)
         g.drawImage(tile,i%8*150+9,Math.floor(i/8)*150+5,132,132)
         unique.add(tile.toDataURL())
       }
-      if(unique.size!==48)throw Error('Duplicate stickers')
+      if(unique.size!==64)throw Error('Duplicate stickers')
       return sheet.toDataURL().split(',')[1]
     })
     await fs.writeFile(path.join(target,'StickerSheet.png'),overview,'base64')
@@ -177,7 +177,7 @@ async function test(){
     })
     assert.equal(count,144)
     assert.deepEqual(failed,[])
-    console.log('PASS',count,'template geometry and render checks, 48 different sticker images')
+    console.log('PASS',count,'template geometry and render checks, 64 different sticker images')
   }catch(e){
     await shot('editor-error')
     console.error(await p.evaluate(()=>document.body.innerText.slice(-450)))

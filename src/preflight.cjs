@@ -36,13 +36,13 @@ function postcard(w,h) {
   const short=toMM(Math.min(w,h)),long=toMM(Math.max(w,h))
   return short>=99&&short<=103&&long>=147&&long<=154
 }
-function summarize(data,printer,queues) {
+function summarize(data,printer,queues,copies=1) {
   const cameras=data?.cameras?.map(c=>({
     name:c.Name,uvc:c.Service==='usbvideo',status:c.ConfigManagerErrorCode?'Windows error '+c.ConfigManagerErrorCode:c.Status||'Unknown'
   }))??null
   if(!printer)return {cameras}
-  const {jobs,error}=inspectPrinter(queues,printer)
-  const driver=queues?.queues.find(q=>q.Name===printer)?.DriverName
+  const {jobs,error}=inspectPrinter(queues,printer,copies)
+  const driver=queues?.queues?.find(q=>q?.Name===printer)?.DriverName
   const {page,forms}=data||{}
   const warnings=[]
   if(error)warnings.push(error)
@@ -58,21 +58,22 @@ function summarize(data,printer,queues) {
     if(!page.supportsColor)warnings.push('This driver reports no color printing support.')
     else if(!page.color)warnings.push('Choose color in Printing Preferences.')
   }
-  return {cameras,printer,driver,jobs,paper,form:page?.label,warnings}
+  const printError=error||(!postcard(page?.width,page?.height)?warnings[0]:undefined)
+  return {cameras,printer,driver,jobs,paper,form:page?.label,warnings,printError}
 }
 let running
-async function preflight(printer) {
+async function preflight(printer,copies=1) {
   if(typeof printer!=='string'||printer.length>512||printer.includes('\0'))throw Error('Invalid printer name.')
   const queues=printer?await queryPrinters():null
   // Pass only an enumerated queue to the driver, as data, never as executable text.
   const name=queues?.queues?.some(q=>q.Name===printer)?printer:''
-  if(running?.name===name)return summarize(await running.task,printer,queues)
+  if(running?.name===name)return summarize(await running.task,printer,queues,copies)
   const shell=path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
   const task=promisify(execFile)(shell,['-NoLogo','-NonInteractive','-NoProfile','-Command',command],{
     env:{...process.env,FLASHBOX_QUEUE:name},timeout:10000,windowsHide:true,encoding:'utf8',maxBuffer:1024*1024
   }).then(({stdout})=>JSON.parse(stdout.trim())).catch(()=>null)
   running={name,task}
-  try{return summarize(await task,printer,queues)}
+  try{return summarize(await task,printer,queues,copies)}
   finally{if(running?.task===task)running=null}
 }
 module.exports={preflight,summarize,postcard}

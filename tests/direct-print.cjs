@@ -1,0 +1,98 @@
+'use strict'
+// Exercise the production IPC handler in plain Node. The window and Windows
+// responses are fixtures. Nothing in this process can submit a hardware job.
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const path=require('node:path')
+const vm=require('node:vm')
+const fs=require('node:fs/promises')
+const {pathToFileURL}=require('node:url')
+const {createRequire}=require('node:module')
+
+async function booth(){
+  await fs.mkdir('tests/results',{recursive:true})
+  const root=await fs.mkdtemp(path.resolve('tests/results/dispatch-'))
+  const src=path.resolve(process.env.FLASHBOX_TEST_SOURCE||'src')
+  const load=createRequire(path.join(src,'main.cjs'))
+  const name='Simulated Photo Printer'
+  const queue={Name:name,DriverName:'Dye sub',PortName:'USB001',JobCount:0,Status:0}
+  const system={queue,page:{width:400,height:600,landscape:false,color:true,supportsColor:true},
+    listed:true,requests:[],reply:done=>done(true)}
+  const noop=()=>{}
+  const frame={url:pathToFileURL(path.join(src,'assets/index.html')).href}
+  const wc={mainFrame:frame,setWindowOpenHandler:noop,on:noop,
+    getPrintersAsync:async()=>system.listed?[{name}]:[],
+    print:(options,done)=>{system.requests.push(options);system.reply(done)}
+  }
+  let invoke
+  const electron={
+    app:{getPath:()=>root,on:noop,setAppUserModelId:noop,getVersion:()=>'',requestSingleInstanceLock:()=>true,whenReady:()=>Promise.resolve()},
+    Menu:{setApplicationMenu:noop},ipcMain:{handle:(channel,handler)=>{invoke=handler}},
+    session:{defaultSession:{setPermissionCheckHandler:noop,setPermissionRequestHandler:noop,webRequest:{onBeforeRequest:noop}}},
+    screen:{getPrimaryDisplay:()=>({workAreaSize:{width:1280,height:720}})},
+    powerSaveBlocker:{start:()=>1,stop:noop},
+    BrowserWindow:class {constructor(){this.webContents=wc} on(){} isDestroyed(){return false} loadFile(){return Promise.resolve()} show(){}}
+  }
+  const fixture=id=>{
+    if(id==='electron')return electron
+    if(id==='node:fs')return {existsSync:()=>false}
+    if(id==='./sharing.cjs')return {Downloads:class{cancel(){}}}
+    if(id==='./health.cjs')return {...load(id),log:noop,queryPrinters:async()=>({queues:[system.queue]})}
+    if(id==='./preflight.cjs')return {preflight:async(q,copies)=>{
+      const report=load(id).summarize({page:system.page},q,{queues:[system.queue]},copies)
+      if(system.afterCheck)await system.afterCheck()
+      return report
+    }}
+    return load(id)
+  }
+  vm.runInNewContext(await fs.readFile(path.join(src,'main.cjs'),'utf8'),{
+    require:fixture,__dirname:src,process:{argv:[],env:{LOCALAPPDATA:root},execPath:path.join(root,'booth.exe')},
+    console,Buffer,setTimeout,clearTimeout,setImmediate
+  },{filename:'main.cjs'})
+  await new Promise(resolve=>setImmediate(resolve))
+  const call=(action,value)=>invoke({sender:wc,senderFrame:frame},action,value)
+  await call('guest',true)
+  return Object.assign(system,{call,print:(copies=1,printer=name)=>call('print',{printer,copies})})
+}
+test('a guest job has a named destination and exactly one sheet',async()=>{
+  const b=await booth()
+  await assert.rejects(b.print(2))
+  await assert.rejects(b.print(1,''))
+  await assert.rejects(b.print(1,'Another printer'))
+  assert.equal(b.requests.length,0)
+  assert.equal(await b.print(),true)
+  assert.equal(b.requests.length,1)
+  const [req]=b.requests
+  assert.equal(req.deviceName,'Simulated Photo Printer')
+  assert.equal(req.silent,true)
+  assert.equal(req.copies,1)
+  assert.ok(req.usePrinterDefaultPageSize&&!req.pageSize)
+})
+test('a fault between the driver check and dispatch prevents output',async()=>{
+  const b=await booth()
+  b.afterCheck=()=>{b.queue.Status=8}
+  await assert.rejects(b.print(),/jam/)
+  assert.equal(b.requests.length,0)
+  b.queue.Status=0;b.afterCheck=null
+  assert.equal(await b.print(),true)
+  assert.equal(b.requests.length,1)
+})
+test('wrong media, missing hardware and loss of the session block dispatch',async()=>{
+  const b=await booth()
+  b.listed=false
+  await assert.rejects(b.print(),/unavailable/)
+  b.listed=true
+  b.page.width=827;b.page.height=1169
+  await assert.rejects(b.print(),/paper/)
+  b.page.width=394;b.page.height=583
+  b.afterCheck=()=>b.call('resetMedia')
+  await assert.rejects(b.print(),/session/)
+  assert.equal(b.requests.length,0)
+})
+test('a late callback after guest reset cannot authorize a second print',async()=>{
+  const b=await booth()
+  b.reply=done=>b.call('resetMedia').then(()=>done(true))
+  await assert.rejects(b.print(),/unconfirmed/)
+  await assert.rejects(b.print(),/unconfirmed/)
+  assert.equal(b.requests.length,1)
+})

@@ -62,7 +62,7 @@ async function test() {
     assert.equal(checks,4)
     report.invalidRequests=checks
     const before=await w.evaluate(async fast=>{
-      config={...copyConfig(defaults),sounds:false,delay:1,sampleMode:true}
+      config={...copyConfig(defaults),sounds:false,delay:1,sampleMode:true,shareMode:fast?'off':'auto'}
       goHome()
       // The optional fast run skips only the 1 s countdown and 500 ms gap for sample stills.
       if(fast){
@@ -118,7 +118,7 @@ async function test() {
     assert.equal(after-before,n)
     report.sessions=n;report.galleryGrowth=after-before;report.heapSamples=sizes
     const results=await w.evaluate(()=>[themes.length,decorations.length-1])
-    assert.deepEqual(results,[60,43])
+    assert.deepEqual(results,[120,43])
     report.presets=results
     report.errors=errors
     assert.deepEqual(errors,[])

@@ -30,7 +30,7 @@ Build first. Run tests sequentially from the project root. They share output loc
 
 ~~~powershell
 $ErrorActionPreference = 'Stop'
-foreach ($suite in 'booth','editor','themes','frame-proof','devices','rollout','pairing','cloud','media','guest') {
+foreach ($suite in 'booth','editor','themes','frame-proof','devices','rollout','pairing','cloud','media','guest','camera-faults','printer-faults','direct-print','print-recovery','print-orientation','booth-soak') {
     node "tests/$suite.cjs"
     if ($LASTEXITCODE) { throw "Failed $suite" }
 }
@@ -38,6 +38,10 @@ node tests/reliability.cjs --fast
 ~~~
 
 The device checks can query Windows drivers and printer defaults. Capture tests use simulated input and print proofs. The rollout test installs a copy and a shortcut inside its own test directory. The cloud tests use Miniflare. For timed countdowns, drop `--fast`. Set `FLASHBOX_CYCLES` to change the number of sessions.
+
+**Camera and printer checks.** The orientation test needs Poppler's `pdftoppm` on PATH. It measures image coverage and rotation on portrait and landscape PDFs for two paper sizes. The accelerated soak uses Chromium's synthetic camera, a simulated queue and one PDF per session. It attempts a second simultaneous print and checks that the camera tracks close and the app returns home. Set `FLASHBOX_SOAK_CYCLES` to change the default 100 sessions. It leaves synthetic JPEGs and a report under `tests/results/soak-*`. Monitor disk space on longer runs.
+
+The print recovery test simulates a missing callback, a restart with an outstanding job, late responses and a stuck guest screen. In production, `pending-print.json` in the Windows profile stores the pending job details without photo data. Resolve a hold from **Settings → Devices** after inspecting the output and queue. The app never replays a job from that file.
 
 Before distributing a build, check initial install, upgrade and uninstall under the target Windows policy. On each hardware configuration, run a supervised full-day test with real print media and phones on cellular data. Test idle resets, disk space, interrupted connections, an offline printer and restarts.
 

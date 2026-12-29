@@ -6,7 +6,9 @@ const stickerGroups=[
   ['Party','Crown','Party hat','Balloon','Disco ball','Camera','Music','Party popper','Microphone'],
   ['Garden','Daisy','Sunflower','Tulip','Butterfly','Cactus','Sakura','Mushroom','Palm tree'],
   ['Pals','Kitten','Puppy','Bunny','Bear','Frog','Panda','Chick','Fox'],
-  ['Sky & style','Lucky star','Sparkle','Sunshine','Moon','Rainbow','Saturn','Smiley','Sunglasses']
+  ['Sky & style','Lucky star','Sparkle','Sunshine','Moon','Rainbow','Saturn','Smiley','Sunglasses'],
+  ['Holidays','Christmas tree','Santa hat','Snowman','Gingerbread','Stocking','Bauble','Midnight clock','Fireworks'],
+  ['Adventures','Seashell','Sea turtle','Joystick','Pixel pal','Suitcase','Jet plane','Swan','Diamond']
 ]
 const stickerNames=stickerGroups.flatMap(row=>row.slice(1))
 const stickerCache=new Map()
@@ -234,6 +236,81 @@ function stickerImage(id){
     case 47:
       path('M5 32Q24 26 44 33L56 33Q77 26 95 32L92 53C87 79 59 73 56 48Q50 41 44 48C42 74 13 79 8 53Z','#353049',dark,4)
       line('M16 49L26 38M23 56L38 39M64 49L74 38M71 56L86 39',blue,4);spark(82,23,11);break
+    case 48:
+      box(42,72,16,23,3,'#ab6645')
+      path('M50 11L24 43H34L16 64H27L8 84Q50 92 92 84L73 64H84L66 43H76Z',green)
+      line('M28 65Q49 71 71 55M35 43Q46 48 63 39',gold,4)
+      star(50,15,14,gold);dot(36,55,4,red);dot(63,73,5,pink);dot(42,78,3,white);break
+    case 49:
+      path('M9 75C19 19 42 1 64 15Q84 27 87 47L70 54L59 40L77 76Z',red)
+      line('M59 40L53 31M21 58Q25 40 34 33',rose,5)
+      box(5,65,79,22,10,white);oval(84,52,13,13,white);break
+    case 50:
+      oval(50,70,32,26,white);oval(50,37,25,24,white)
+      box(32,5,36,17,7,blue);box(23,17,54,9,4,mint)
+      face(50,37,.92);box(24,54,52,11,5,red);box(60,58,11,23,4,red)
+      dot(48,73,3);dot(48,84,3);break
+    case 51:
+      path('M35 38C13-2 87-2 65 38L83 34C100 31 100 53 84 56L68 59L81 79C90 96 68 103 61 91L50 76L39 91C30 105 10 95 19 78L32 59L15 56C-1 53 0 32 16 34Z','#ce8042')
+      face(50,24,.9);line('M22 37L19 53M78 37L81 53M25 75L38 83M62 83L75 75',white,4)
+      dot(50,49,4,red);dot(50,62,4,mint);break
+    case 52:
+      path('M40 19H81V67Q80 95 57 94H26C-4 94 1 60 22 60H40Z',red)
+      path('M62 91Q57 66 81 64Q81 86 62 91Z',green)
+      path('M24 60Q40 78 27 94C-1 94 1 61 24 60Z',green)
+      box(33,8,55,23,8,white);star(60,48,12,gold);break
+    case 53:
+      oval(50,15,9,11,null,dark,4);box(37,17,26,13,3,gold)
+      oval(50,60,36,36,red);line('M20 41L32 54L44 42L56 54L68 42L80 49',gold,5)
+      line('M25 70Q50 83 77 69',white,4);spark(40,62,6);spark(86,22,10);break
+    case 54:
+      oval(50,50,44,44,gold);oval(50,50,36,36,'#302247')
+      spin(12,()=>line('M0-30V-26',cream,3))
+      line('M50 27V50L37 36',white,5);dot(50,50,5,gold);spark(84,19,13);spark(15,78,10,pink);break
+    case 55:
+      spin(12,i=>{
+        const c=[gold,pink,blue,mint][i%4]
+        line('M0-17L3-33',dark,8);line('M0-17L3-33',c,4.5)
+        if(i%2===0)oval(5,-43,4,4,c,dark,2)
+      })
+      star(50,50,14,gold);spark(15,17,11,pink);spark(85,84,11);break
+    case 56:
+      path('M39 82Q29 99 50 95Q71 99 61 82Z',rose)
+      path('M40 86C5 68-9 38 17 37Q11 15 34 21Q48-6 65 21Q89 13 83 37C108 39 93 69 60 86Z',pink)
+      line('M20 41L43 76L34 26M80 41L57 76L65 26M50 18V74',white,4)
+      oval(50,78,12,12,cream);dot(47,74,3,white);break
+    case 57:
+      for(const [x,y,a] of [[19,45,-.8],[81,45,.8],[26,81,.5],[74,81,-.5]])oval(x,y,10,16,leaf,dark,3,a)
+      oval(50,58,30,34,green);path('M50 36L68 47V68L50 79L32 68V47Z',mint)
+      line('M32 47L24 42M68 47L76 42M32 68L23 75M68 68L77 75M50 79V91',dark,2.5)
+      oval(50,21,21,17,leaf);face(50,19,.89);break
+    case 58:
+      path('M8 61L45 48L93 60V80L50 95L8 80Z',violet)
+      path('M8 61L45 48L93 60L50 75Z',blue)
+      line('M50 75V93M36 60V29',dark,6)
+      oval(36,25,18,18,red);dot(30,19,5,white);oval(68,59,9,5,gold);break
+    case 59:
+      path('M10 89V28H21V17H33V7H67V17H79V28H90V89H78V80H63V89H49V80H34V89H23V80H10Z',mint,dark,4)
+      for(const x of [22,58]){box(x,32,21,23,1,white);box(x+8,41,10,12,1,dark)}
+      line('M40 65H60',dark,4);box(18,61,12,5,1,pink,null);box(70,61,12,5,1,pink,null);break
+    case 60:
+      box(35,11,30,22,6,null,dark,6);box(6,26,88,60,8,orange)
+      for(const x of [20,72]){box(x,26,9,60,2,cream);box(x-2,46,13,10,2,gold)}
+      heart(50,54,16);line('M21 87V91M78 87V91',dark,6);break
+    case 61:
+      path('M6 49L40 34L43 15Q50-6 57 15L60 34L94 49V62L59 55L56 76L69 86V93L50 90L31 93V86L44 76L41 55L6 62Z',white)
+      path('M43 28Q50 24 57 28L56 22Q50 18 44 22Z',blue)
+      line('M12 53L32 45M88 53L68 45',red,5);spark(83,17,12);break
+    case 62:
+      path('M6 57Q29 53 42 61C19 7 80-13 80 24Q77 38 68 27C56 16 42 32 65 53C95 85 29 111 6 57Z',white)
+      path('M78 23L95 33L74 32Z',orange);dot(69,18,3);dot(64,25,3,pink)
+      path('M19 40Q46 41 58 67Q49 87 26 71Q34 70 38 65Q22 58 19 40Z',cream)
+      line('M18 92H78M73 80H91',blue,4);break
+    case 63:
+      path('M6 38L26 15H74L94 38L50 90Z',blue)
+      path('M6 38L26 15H74L94 38Z',mint)
+      path('M31 38L50 15L69 38L50 90Z','#e3faff')
+      line('M26 15L31 38H69L74 15',dark,3);spark(81,17,14);spark(18,71,10,pink);break
     default:throw Error('Unknown sticker')
   }
   const output=makeCanvas(side,side),edge=output.getContext('2d')

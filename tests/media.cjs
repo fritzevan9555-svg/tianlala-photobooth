@@ -97,54 +97,69 @@ async function main(){
     phone.setDefaultTimeout(9000)
     phone.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
     let previous=''
-    for(const kind of ['gif','video','single','audio']){
-      console.log('Recording',kind)
-      await w.evaluate(async mic=>{config.microphone=mic;guest=true;await call('guest',true);goHome()},kind==='audio')
+    for(const [kind,count,group,frame] of [['strip',3,'Christmas',60],['grid',4,'New Year',67],['single',1,'Cute',73]]){
+      console.log('Capturing',kind)
+      await w.evaluate(async()=>{guest=true;await call('guest',true);goHome()})
       await click('#enter')
-      await click('[data-layout="'+(kind==='audio'?'video':kind)+'"]')
+      await click('#layouts [data-layout="'+kind+'"]')
       await click('#start')
-      await w.waitForFunction(()=>!$('shutter').disabled)
-      assert.equal(await w.evaluate(()=>liveStream.getAudioTracks().length),kind==='audio'?1:0)
-      if(kind==='video'){
-        await click('#shutter');await w.waitForTimeout(1650);await click('#cancelRun')
+      await w.waitForSelector('#themePicker')
+      assert(await w.evaluate(()=>!liveStream&&studio.beforeCamera&&studio.shots===demoShots))
+      assert.equal(await w.locator('#themeGallery button').count(),120)
+      await click('#artGroups button:has-text("'+group+'")')
+      await click('#themeGallery [data-choice="'+frame+'"]')
+      await w.waitForFunction(()=>!$('themeGallery').querySelector('canvas'))
+      await shot('pre-'+kind)
+      await click('#applyArt')
+      await w.waitForFunction(()=>liveStream&&!$('shutter').disabled)
+      assert.equal(await w.evaluate(()=>edit.frame),frame)
+      assert.equal(await w.evaluate(()=>liveStream.getAudioTracks().length),0)
+      if(kind==='single'){
+        await click('#shutter');await w.waitForTimeout(420);await click('#cancelRun')
         await w.waitForFunction(()=>!$('shutter').disabled&&!busy)
       }
       await click('#shutter')
-      await w.waitForSelector(kind==='single'?'#review':'#motion')
-      assert(await w.evaluate(()=>!liveStream&&!busy))
-      if(kind==='video')await shot('video-review')
-      await click(kind==='single'?'#sharePhoto':'#shareClip')
+      await w.waitForSelector('#review')
+      assert(await w.evaluate(()=>!liveStream&&!busy&&photos.every(p=>liveShots.get(p).length===15)))
+      assert.equal(await w.evaluate(()=>edit.frame),frame)
+      if(kind==='strip'){
+        await w.evaluate(()=>{window.previousShots=photos.map(p=>liveShots.get(p))})
+        await click('#retakes button:nth-child(2)')
+        await click('#shutter')
+        await w.waitForSelector('#review')
+        assert(await w.evaluate(()=>photos.every((p,i)=>(liveShots.get(p)===previousShots[i])===(i!==1))))
+        await w.evaluate(()=>{delete window.previousShots})
+      }
+      await click('#sharePhoto')
       await w.waitForSelector('#qrImage')
-      if(kind==='gif')await shot('qr')
       const {name,qr}=await w.evaluate(()=>({name:saved,qr:$('qrImage').src}))
       const location=path.join(target,'Flashbox',name)
       const data=await fs.readFile(location)
       const ext=name.split('.').pop()
-      assert.equal(ext,kind==='single'?'jpg':kind==='gif'?'gif':'mp4')
-      const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries','stream=codec_name,codec_type,width,height,duration,nb_frames','-of','json',location],{windowsHide:true})).streams
-      console.log(kind,data.length,probe)
-      if(kind==='gif'){assert.equal(probe[0].nb_frames,'30');assert.equal(+probe[0].duration,3)}
-      if(ext==='mp4'){
-        // MediaRecorder can mux the audio track first. Check both tracks by type.
-        const video=probe.filter(t=>t.codec_type==='video'),audio=probe.filter(t=>t.codec_type==='audio')
-        assert.equal(video.length,1)
-        assert.equal(video[0].codec_name,'h264')
-        assert.equal(video[0].width,1280)
-        assert.equal(video[0].height,720)
-        assert(Math.abs(+video[0].duration-5)<1)
-        assert.equal(audio.length,kind==='audio'?1:0)
-        if(kind==='audio'){
-          assert.equal(audio[0].codec_name,'aac')
-          assert(Math.abs(+audio[0].duration-5)<1)
-        }
-      }
+      assert.equal(ext,'jpg')
       const url=await decode(w,qr)
       assert(url.startsWith('http://127.0.0.1:'))
       assert.ok(url.endsWith('.zip'))
       const archive=await fs.readFile(path.join(target,'Flashbox','.albums',name+'.zip'))
       const all=require('../src/album.cjs').unpack(archive)
-      assert(all['Loop.gif']&&all['Booth.jpg']&&all['Photo-01.jpg']&&all['Video.mp4'])
-      assert.equal(Object.keys(all).length,kind==='single'?4:6)
+      assert(all['Booth.jpg'].equals(data)&&all['Video.mp4'])
+      assert.equal(Object.keys(all).length,2+count*2)
+      const probe=async(key)=>{
+        const filename=path.join(target,kind+'-'+key)
+        await fs.writeFile(filename,all[key])
+        return JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries','stream=codec_name,codec_type,width,height,duration,nb_frames','-of','json',filename],{windowsHide:true})).streams
+      }
+      for(let n=1;n<=count;n++){
+        assert(all['Photo-0'+n+'.jpg'])
+        const [gif]=await probe('Live-0'+n+'.gif')
+        assert.equal(gif.nb_frames,'15')
+        assert.equal(+gif.duration,1.5)
+      }
+      const clips=await probe('Video.mp4')
+      assert.equal(clips.length,1)
+      assert.equal(clips[0].codec_name,'h264')
+      assert(Math.abs(+clips[0].duration-count*1.5)<.5)
+      console.log('GIF count',count,'Video duration',clips[0].duration,'ZIP bytes',archive.length)
       await verifyPhone(phone,url,data,ext)
       const secure=await online({origin,token},archive,'zip',new AbortController().signal)
       const privateUrl=await decode(w,secure.qr)
@@ -157,11 +172,18 @@ async function main(){
       assert.equal(await phone.locator('#items button').count(),Object.keys(all).length)
       for(const [i,key] of Object.keys(all).entries()){
         await phone.locator('#items button').nth(i).click()
+        if(key==='Video.mp4'){
+          await phone.evaluate(()=>document.querySelector('video').play())
+          await phone.waitForFunction(()=>document.querySelector('video').currentTime>.1)
+        }
+        assert.equal(await phone.locator('#download').getAttribute('download'),key)
+        // Space out consecutive interactions to stay below browser download throttling.
+        await phone.waitForTimeout(300)
         const [file]=await Promise.all([phone.waitForEvent('download'),phone.click('#download')])
         assert.equal(file.suggestedFilename(),key)
         assert(all[key].equals(await fs.readFile(await file.path())))
       }
-      if(kind==='gif'){
+      if(kind==='strip'){
         await phone.locator('button[aria-label="Booth photo"]').click()
         await phone.screenshot({path:path.join(target,'album-phone.png'),fullPage:true})
       }
@@ -176,8 +198,8 @@ async function main(){
     await w.evaluate(async()=>{guest=false;await call('guest',false);goHome()})
     await click('#galleryBtn')
     await click('#galleryGrid button:first-child')
-    await w.waitForSelector('#savedVideo')
-    assert(await w.locator('#reprint').isHidden())
+    await w.waitForSelector('#savedImage')
+    assert(await w.locator('#reprint').isVisible())
     await click('#shareDetail')
     await w.waitForSelector('#qrImage')
     assert.equal(await w.evaluate(()=>detailName),previous)

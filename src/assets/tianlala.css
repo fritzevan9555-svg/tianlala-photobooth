@@ -59,10 +59,13 @@
   margin:1.8vh 0 clamp(22px,4vh,56px);display:flex;align-items:center;justify-content:center;gap:16px
 }
 .signature .lead:before,.signature .lead:after{content:"";width:min(64px,6vw);height:1px;background:#ffcf6ba6}
-.signature #layouts{grid-template-columns:repeat(5,minmax(0,1fr));gap:1.35cqw;margin-bottom:clamp(20px,4.7vh,58px)}
+.signature #layouts{
+  grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.65cqw,28px);
+  width:min(100%,111vh,1060px);margin:0 auto clamp(20px,4.7vh,58px)
+}
 .signature #layouts button{
   container-type:inline-size;grid-column:auto;flex-direction:column;gap:0;justify-content:flex-end;
-  height:clamp(164px,min(22cqw,32vh),335px);padding:0 0 clamp(14px,2.5vh,29px);border-radius:clamp(16px,1.85cqw,28px);
+  height:clamp(164px,min(30cqw,35vh),355px);padding:0 0 clamp(14px,2.5vh,29px);border-radius:clamp(16px,1.85cqw,28px);
   color:var(--ivory);font:700 clamp(17px,1.95cqw,30px)/1.2 DM,sans-serif;letter-spacing:-.025em;
   border:1px solid #fceacc94;background:var(--panel);
 }
@@ -78,7 +81,7 @@
 .signature #layouts button>.ico,.signature #layouts .shape{display:none}
 .signature .format-art{
   display:grid;position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);gap:2cqw;
-  width:72%;aspect-ratio:1.44;background:var(--ivory);padding:3.5cqw;
+  width:min(70%,25vh);aspect-ratio:1.44;background:var(--ivory);padding:3.5cqw;
   border-radius:2px;box-shadow:0 4px 11px #0d03035c;
 }
 .format-art img{width:100%;height:100%;min-width:0;min-height:0;object-fit:cover}
@@ -89,23 +92,6 @@
 .signature [data-layout=strip][data-count="4"] .format-art{grid-template-rows:repeat(4,minmax(0,1fr));aspect-ratio:1/2.7}
 .signature [data-layout=grid] .format-art{grid-template:repeat(2,minmax(0,1fr))/repeat(2,minmax(0,1fr));aspect-ratio:1.22}
 .signature [data-layout=single] .format-art{transform:translate(-50%,-50%) rotate(5deg);padding-bottom:7cqw}
-.signature [data-layout=gif] .format-art{width:61%;background:none;padding:0}
-.signature [data-layout=gif] img{position:absolute;inset:0;border:2.8cqw solid var(--ivory);box-shadow:0 1px 5px #1003079e}
-.signature [data-layout=gif] img:first-child{transform:translate(-8%,-12%) rotate(-12deg)}
-.signature [data-layout=gif] img:nth-child(2){transform:translate(8%,-6%) rotate(9deg)}
-.signature [data-layout=gif] img:nth-child(3){transform:translateY(8%)}
-.signature [data-layout=video] .format-art{background:#100f0e;aspect-ratio:1.42;width:78%;padding:5cqw 1.5cqw;outline:1px solid #95806e}
-.signature [data-layout=video] .format-art:before,.signature [data-layout=video] .format-art:after{
-  content:"";position:absolute;left:3%;width:94%;height:2cqw;top:1.5cqw;
-  background:repeating-linear-gradient(90deg,#fff6de 0 3.5cqw,transparent 3.5cqw 6.3cqw)
-}
-.signature [data-layout=video] .format-art:after{top:auto;bottom:1.5cqw}
-.signature #layouts .format-art .ico{
-  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#130d0cdb;color:var(--gold);
-  padding:4cqw;width:25cqw;height:25cqw;border-radius:50%;border:1px solid #ffd9988c
-}
-.signature #layouts [data-layout=gif] .ico{top:57%}
-.signature [data-layout=video] .ico{fill:currentColor}
 .signature #start{width:min(58%,645px);font-size:clamp(20px,2cqw,32px);min-height:clamp(56px,8.3vh,85px)}
 .signature .stats{color:var(--ivory);opacity:1;margin-top:2vh;font-size:clamp(14px,1.43cqw,20px)}
 .signature .stats svg,.signature #progress{color:var(--gold)}
@@ -172,10 +158,8 @@
 }
 @media(max-aspect-ratio:11/10){
   .signature .welcome{width:min(86vw,850px)}
-  .signature #layouts{grid-template-columns:repeat(6,1fr);gap:2cqw}
-  .signature #layouts button{grid-column:span 2;height:min(32cqw,23vh);font-size:clamp(18px,3cqw,28px)}
-  .signature #layouts button.moving{grid-column:span 2}
-  .signature #layouts [data-layout=gif]{grid-column:2/span 2}
+  .signature #layouts{gap:2cqw}
+  .signature #layouts button{height:min(35cqw,26vh);font-size:clamp(18px,3cqw,28px)}
   .signature #start{width:84%}
   .signature #mastLogo{width:27vw}
   .signature .lead{margin-bottom:2vh}

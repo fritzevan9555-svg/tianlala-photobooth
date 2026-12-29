@@ -10,6 +10,7 @@ const {GIFEncoder,quantize,applyPalette}=require('./vendor/gifenc.cjs')
 const {log,logFile,within,queryPrinters,inspectPrinter,freeSpace}=require('./health.cjs')
 const catalog=require('./catalog.cjs')
 const {preflight}=require('./preflight.cjs')
+const {PrintGuard}=require('./print-guard.cjs')
 const albums=require('./album.cjs')
 const testing = process.argv.includes('--self-test')
 const testDir = path.resolve('tests/results')
@@ -39,7 +40,8 @@ const links = new Map([
   ['updates','ms-settings:windowsupdate-optionalupdates'],
   ['canonDriver','https://asia.canon/en/support/0100770207?model=SELPHY+CP1000']
 ])
-let win, keepAwake, guestMode=false, uncertainJob=false
+let win, keepAwake, guestMode=false
+const printGuard=new PrintGuard(app.getPath('userData'))
 if (!testing && !app.requestSingleInstanceLock()) app.exit(0)
 app.on('second-instance',()=>{if(win&&!win.isDestroyed()){win.restore();win.show();win.focus()}})
 function guestSession(on) {
@@ -95,14 +97,14 @@ async function bundleInfo(name){
   if(generation!==mediaSession)throw Error('Session ended')
   if(!buf)return null
   const items=albums.unpack(buf)
-  return {stills:items['Loop.gif']?null:Object.keys(items).filter(k=>k.startsWith('Photo-')).map(k=>'data:image/jpeg;base64,'+items[k].toString('base64'))}
+  return {stills:items['Loop.gif']||items['Live-01.gif']?null:Object.keys(items).filter(k=>k.startsWith('Photo-')).map(k=>'data:image/jpeg;base64,'+items[k].toString('base64'))}
 }
 async function addRecap({name,clips}){
   checkSession(name)
   const generation=mediaSession
   const items=albums.unpack(await readBundle(name))
   if(generation!==mediaSession)throw Error('Session ended')
-  if(!items['Loop.gif'])await saveBundle(name,albums.pack({...items,...albums.clips(clips)}))
+  if(!items['Loop.gif']&&!items['Live-01.gif'])await saveBundle(name,albums.pack({...items,...albums.clips(clips)}))
 }
 async function savePhoto(input) {
   const uri=typeof input==='string'?input:input.uri
@@ -115,7 +117,7 @@ async function savePhoto(input) {
   return saveMedia(bytes,'jpg',null,input.album)
 }
 async function encodeGif(frames){
-  if(encoding||!Array.isArray(frames)||frames.length!==30)throw Error('Try recording a new GIF.')
+  if(encoding||!Array.isArray(frames)||![15,30].includes(frames.length))throw Error('Try recording a new GIF.')
   const sessionId=mediaSession
   encoding=true
   try{
@@ -214,43 +216,68 @@ async function install() {
 let printing = false
 async function printSheet({printer,copies}) {
   if (printing) throw Error('Another print is still in progress.')
-  if (uncertainJob) throw Error('Check the Windows queue before restarting Flashbox. A previous job has an unknown status.')
+  if(typeof printer!=='string'||printer.length>512||printer.includes('\0'))throw Error('Invalid printer name.')
   if (guestMode && (!printer || copies!==1)) throw Error('An operator must configure a printer first.')
   if (![1,2,3,4,5].includes(copies)) throw Error('Choose 1 to 5 copies.')
+  const sessionId=mediaSession,operator=!guestMode
+  const current=()=>sessionId===mediaSession&&operator===!guestMode&&!win.isDestroyed()
   printing = true
   try {
     if (printer && !(await printers()).includes(printer)) throw Error('Printer unavailable. Try the Windows print dialog.')
     if (printer&&!testing) {
-      const check=inspectPrinter(await queryPrinters(),printer)
+      const {printError}=await preflight(printer,copies)
+      if(printError)throw Error(printError)
+      // The driver can take seconds to respond. Check the queue again at handoff.
+      const check=inspectPrinter(await queryPrinters(),printer,copies)
       if (check.error) throw Error(check.error)
     }
+    if(!current())throw Error('The print session ended.')
     const wc = win.webContents
-    if (testing) {
-      const pdf = await wc.printToPDF({pageSize:{width:4,height:6},printBackground:true,margins:{top:0,bottom:0,left:0,right:0}})
-      await fs.writeFile(path.join(testDir,'sheet.pdf'),pdf)
-      return true
-    }
     const options = {silent:!!printer, copies, color:true, printBackground:true, margins:{marginType:'none'}, landscape:false}
     if (printer) {
       options.deviceName = printer
       options.usePrinterDefaultPageSize = true
     } else options.pageSize = {width:101600,height:152400}
-    log('print-request',copies+' sheet(s)')
-    const job=new Promise((resolve,reject)=>wc.print(options,(ok,reason)=>{
-      log('print-response',ok?'accepted':reason)
-      if (ok) resolve(true)
-      else if (/cancel/i.test(reason)) resolve(false)
-      else reject(Error(reason || 'Check your printer and paper settings.'))
-    }))
-    if (!printer) return await job
-    try { return await within(job,45000,'Print timed out. Check the Windows queue before reprinting.') }
-    catch(e){if(e.message.includes('timed out')) uncertainJob=true; throw e}
+    return await printGuard.submit({printer,copies},done=>{
+      if(testing){
+        wc.printToPDF({pageSize:{width:4,height:6},printBackground:true,margins:{top:0,bottom:0,left:0,right:0}})
+          .then(pdf=>fs.writeFile(path.join(testDir,'sheet.pdf'),pdf))
+          .then(()=>done(true),()=>done(false,'PDF failed'))
+        return
+      }
+      log('print-request',copies+' sheet(s)')
+      wc.print(options,(ok,reason)=>{
+        log('print-response',ok?'accepted':reason)
+        done(ok,reason)
+      })
+    },current)
   } finally { printing = false }
+}
+async function resolvePrint(id) {
+  if(printing)throw Error('Another print is still in progress.')
+  const record=await printGuard.pending()
+  if(!record||id!==record.id)throw Error('Print status changed. Refresh Devices.')
+  if(!testing){
+    const {response}=await dialog.showMessageBox(win,{type:'warning',buttons:['Keep paused','Resume printing'],defaultId:0,cancelId:0,
+      message:'Have you checked the printer and Windows queue?',
+      detail:'Check the output and any waiting jobs for '+(record.printer||'the previous print')+'. Resuming never sends another copy.'})
+    if(response!==1)return false
+  }
+  if(guestMode||printing)throw Error('Exit guest mode and wait for printing to finish.')
+  await printGuard.resolve(id,async name=>{
+    const data=await queryPrinters()
+    if(!Array.isArray(data?.queues))throw Error('Windows could not check the print queue.')
+    const queue=data.queues.find(p=>p.Name===name)
+    // A removed queue may no longer exist after replacing a printer.
+    return queue?queue.JobCount:0
+  })
+  log('print-resolved','Operator acknowledged the previous job')
+  return true
 }
 async function request(event, command, value) {
   if (event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame ||
       event.senderFrame.url !== pathToFileURL(index).href) throw Error('Unknown window.')
-  if(guestMode && ['install','support','list','open','thumb','folder','logs','guide','preflight','export','login','pair','shareStatus','unpair','testQR','autoConnect'].includes(command))
+  if(guestMode && ['install','support','list','open','thumb','folder','logs','guide','preflight','export','login','pair','shareStatus','unpair','testQR','autoConnect','pendingPrint','resolvePrint'].includes(command))
     throw Error('Exit guest mode to use this control.')
   switch (command) {
     case 'init': return {library, fullscreen:win.isFullScreen(), installed,
@@ -307,6 +334,8 @@ async function request(event, command, value) {
       return
     }
     case 'printers': return printers()
+    case 'pendingPrint':return printGuard.pending()
+    case 'resolvePrint':return resolvePrint(value)
     case 'guide': return catalog.map(({model,help,type,brand,route,source})=>({model,help,type,brand,route,source}))
     case 'preflight': return preflight(value)
     case 'check': return inspectPrinter(await queryPrinters(),value)
@@ -362,11 +391,14 @@ app.whenReady().then(async () => {
   let stalled, failures=[], closing=false
   win.on('unresponsive',()=>{
     clearTimeout(stalled)
-    stalled=setTimeout(()=>{
-      if(guestMode && !closing && !printing && !win.isDestroyed()){
-        log('recovery','unresponsive guest session')
-        win.webContents.forcefullyCrashRenderer()
+    stalled=setTimeout(function recoverGuest(){
+      if(!guestMode||closing||win.isDestroyed())return
+      if(printing){
+        stalled=setTimeout(recoverGuest,1000)
+        return
       }
+      log('recovery','unresponsive guest session')
+      win.webContents.forcefullyCrashRenderer()
     },45000)
   })
   win.on('responsive',()=>clearTimeout(stalled))
@@ -374,7 +406,6 @@ app.whenReady().then(async () => {
     resetMedia()
     clearTimeout(stalled)
     if(closing||win.isDestroyed())return
-    if(printing)uncertainJob=true
     log('renderer-stopped',details.reason)
     failures=failures.filter(n=>Date.now()-n<120000)
     if(failures.length>=3){

@@ -4,7 +4,7 @@ const {crc32}=require('node:zlib')
 const max=16*1024*1024-28
 function kind(name){
   if(name==='Booth.jpg'||/^Photo-0[1-4]\.jpg$/.test(name))return 'jpg'
-  if(name==='Loop.gif')return 'gif'
+  if(name==='Loop.gif'||/^Live-0[1-4]\.gif$/.test(name))return 'gif'
   if(name==='Video.mp4')return 'mp4'
   if(name==='Video.webm')return 'webm'
 }
@@ -21,7 +21,7 @@ function pack(items){
   const keys=Object.keys(items)
   let offset=0,dirLength=0
   const now=new Date()
-  if(keys.length>7||!items['Booth.jpg']||!items['Photo-01.jpg'])throw Error('Invalid photo set.')
+  if(keys.length>10||!items['Booth.jpg']||!items['Photo-01.jpg'])throw Error('Invalid photo set.')
   for(const key of keys){
     const data=items[key]
     validate(key,data)
@@ -49,7 +49,7 @@ function pack(items){
 function unpack(zip){
   const items=Object.create(null)
   let at=0
-  for(let i=0;i<7&&zip.readUInt32LE(at)===0x04034b50;i++){
+  for(let i=0;i<10&&zip.readUInt32LE(at)===0x04034b50;i++){
     const size=zip.readUInt32LE(at+18),len=zip.readUInt16LE(at+26),start=at+30+len
     const key=zip.toString('ascii',at+30,start)
     const data=zip.subarray(start,start+size)
@@ -78,6 +78,13 @@ function build(primary,ext,album){
   else if(ext!=='jpg')items['Video.'+ext]=primary
   items['Booth.jpg']=ext==='jpg'?primary:picture(album.booth)
   stills.forEach((s,i)=>{items['Photo-0'+(i+1)+'.jpg']=picture(s)})
+  if(ext==='jpg'&&album.live){
+    const {gifs,video,format}=album.live
+    if(!Array.isArray(gifs)||gifs.length!==stills.length||!['mp4','webm'].includes(format)||
+      !(video instanceof Uint8Array)||!gifs.every(g=>g instanceof Uint8Array))throw Error('Invalid live album.')
+    gifs.forEach((g,i)=>{items['Live-0'+(i+1)+'.gif']=Buffer.from(g)})
+    items['Video.'+format]=Buffer.from(video)
+  }
   if(ext!=='jpg')Object.assign(items,clips(ext==='gif'?{gif:primary,video:album.video,format:album.format}:{gif:album.gif,video:primary,format:ext}))
   return pack(items)
 }

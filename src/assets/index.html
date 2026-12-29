@@ -49,8 +49,6 @@
           <button data-layout="strip" aria-pressed="true"><span class="shape strip"></span>Strip</button>
           <button data-layout="grid" aria-pressed="false"><span class="shape grid"></span>Grid</button>
           <button data-layout="single" aria-pressed="false"><span class="shape single"></span>Single</button>
-          <button class="moving" data-layout="gif" data-icon="gif" aria-pressed="false">GIF</button>
-          <button class="moving" data-layout="video" data-icon="movie" aria-pressed="false">Video</button>
         </div>
         <button id="start" class="primary wide big">Start session <span data-icon="arrow"></span></button>
         <div class="stats"><span data-icon="camera" id="shotStat"></span><i></i><span data-icon="timer" id="timeStat"></span></div>
@@ -77,7 +75,7 @@
   </main>
 
   <main id="capture" class="page" hidden>
-    <div class="subnav"><button id="captureBack" class="plain" data-icon="back">Back</button><h2 id="captureTitle">Get ready</h2><span></span></div>
+    <div class="subnav"><button id="captureBack" class="plain" data-icon="back">Back</button><h2 id="captureTitle">Get ready</h2><span id="liveNotice" hidden>Captures 1.5s of motion per photo</span></div>
     <div class="stage">
       <div id="viewfinder">
         <video muted playsinline id="video"></video>
@@ -130,7 +128,7 @@
   <main id="gallery" class="page" hidden>
     <div class="subnav"><button class="plain" id="galleryBack" data-icon="back">Back</button><h2>Gallery</h2><button id="folder" class="secondary" data-icon="folder">Open folder</button></div>
     <div class="gallery-grid" id="galleryGrid"></div>
-    <div id="empty" class="empty" hidden><span data-icon="gallery"></span><h3>Gallery is empty</h3><p>Saved photos, GIFs and videos will appear here.</p><button id="firstSession" class="primary">Start session</button></div>
+    <div id="empty" class="empty" hidden><span data-icon="gallery"></span><h3>Gallery is empty</h3><p>Saved photos will appear here.</p><button id="firstSession" class="primary">Start session</button></div>
     <div class="pages"><button id="previous" data-icon="back" class="plain square" aria-label="Previous page"></button><span id="pageInfo"></span><button id="next" data-icon="arrow" class="plain square" aria-label="Next page"></button></div>
   </main>
 
@@ -147,7 +145,7 @@
         <div id="styleTab" class="panel">
           <div class="style-fields">
             <div class="row pair"><label>Preset<select id="frame"></select></label><label>Preview<select id="previewLayout"><option value="strip">Strip</option><option value="grid">Grid</option><option value="single">Single</option></select></label></div>
-            <button class="secondary" type="button" data-icon="gallery" id="browseThemes">Browse 60 frames</button>
+            <button class="secondary" type="button" data-icon="gallery" id="browseThemes">Browse 120 frames</button>
             <button class="secondary" type="button" data-icon="sticker" id="paperEditor">Templates &amp; stickers</button>
             <p class="hint" id="paperInfo"></p>
             <label class="check">Show illustrated frame accents<input type="checkbox" id="frameArt"></label>
@@ -173,7 +171,7 @@
           <div class="row pair"><label>Booth name<input type="text" id="brand" maxlength="26"></label><label>Start button<input type="text" id="cta" maxlength="24"></label></div>
           <div class="row pair"><label>Headline<input type="text" id="greeting" maxlength="28"></label><label>Second line<input type="text" id="highlight" maxlength="28"></label></div>
           <div class="row pair"><label>Background<input type="color" id="paperColor"></label><label>Text<input type="color" id="textColor"></label><label>Accent<input type="color" id="accent"></label></div>
-          <div class="row pair"><label>Art style<select id="artMode"><option value="velvet">Tianlala · velvet</option><option value="classic">Photo strips</option><option value="plain">Text only</option><option value="poster">Tap anywhere poster</option></select></label><label>Format<select id="fixed"><option value="">Guest chooses</option><option value="strip">Strip</option><option value="grid">Grid</option><option value="single">Single</option><option value="gif">GIF</option><option value="video">Video</option></select></label></div>
+          <div class="row pair"><label>Art style<select id="artMode"><option value="velvet">Tianlala · velvet</option><option value="classic">Photo strips</option><option value="plain">Text only</option><option value="poster">Tap anywhere poster</option></select></label><label>Format<select id="fixed"><option value="">Guest chooses</option><option value="strip">Strip</option><option value="grid">Grid</option><option value="single">Single</option></select></label></div>
           <div class="row pair" id="velvetFields"><label>Button color<input type="color" id="startColor"></label><label>Logo size<input type="range" min="25" max="85" id="markSize"></label></div>
           <div class="row" id="logoFields"><button type="button" id="startMarkBtn" class="secondary" data-icon="upload">Welcome logo</button><button type="button" class="plain" id="clearMark">Remove</button><input hidden type="file" id="startMarkFile" accept="image/png,image/jpeg,image/webp"></div>
           <div class="row"><button type="button" id="bgBtn" class="secondary" data-icon="upload">Background image</button><button type="button" class="plain" id="clearBg">Remove</button><input hidden type="file" id="bgFile" accept="image/png,image/jpeg,image/webp"></div>
@@ -190,6 +188,10 @@
           <div class="row"><button type="button" class="secondary" id="testCamera">Test camera</button><button type="button" class="plain" id="cameraSettings">Windows cameras</button></div>
           <video id="testFeed" muted playsinline hidden></video><p id="deviceMsg" role="status" class="hint"></p>
           <label>Printer<select id="pickPrinter"></select></label>
+          <div id="printHold" hidden>
+            <p class="hint problem" id="holdReason" role="alert"></p>
+            <button type="button" class="secondary" id="resolvePrint">Review interrupted print</button>
+          </div>
           <div id="printCheck" role="status">
           <strong id="paperSize"></strong>
           <p class="hint" id="printerHealth" role="status"></p>
@@ -218,7 +220,7 @@
         <div id="sharingTab" class="panel" hidden>
           <h3>Phone downloads</h3>
           <label>QR codes<select id="shareMode"><option value="auto">Automatic · mobile data when paired, otherwise Wi-Fi</option><option value="online">Mobile data only</option><option value="local">Booth Wi-Fi only</option><option value="off">Off</option></select></label>
-          <p class="hint">One QR opens a 15-minute album with the finished layout, individual pictures, GIF and video. Anyone with the code can save a copy. Photo sessions use the approved shots for a silent video recap.</p>
+          <p class="hint">One QR opens a 15-minute album with the layout, individual photos, a live GIF per photo and one silent video joining those moments in order. Tell guests that short clips are captured around the shutter. Anyone with the code can save a copy.</p>
           <div class="row"><button type="button" class="secondary" id="testQR" data-icon="qr">Test QR</button><p class="hint" id="testQRHint" role="status">Send a sample image without using the camera.</p></div>
           <div class="connection">
             <h3>Mobile data</h3>
@@ -229,10 +231,6 @@
           <h3>Booth Wi-Fi</h3>
           <div class="row pair"><label>Network adapter<select id="adapter"></select></label><label>Wi-Fi name for guests<input id="ssid" maxlength="32" placeholder="Optional"></label></div>
           <p class="hint">Use a trusted network that lets phones reach this PC. Local transfers use HTTP.</p>
-          <h3>GIF &amp; video</h3>
-          <label>Video length<select id="duration"><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option></select></label>
-          <label class="check">Record video with the default microphone<input type="checkbox" id="microphone"></label>
-          <p class="hint">GIFs loop for 3 seconds. Videos use a 16 × 9 frame. Add an event name or logo under Frames to include it in recordings.</p>
         </div>
         <div id="boothTab" class="panel" hidden>
           <h3>Photos folder</h3><p class="hint" id="folderPath"></p>
@@ -293,7 +291,13 @@
         </div>
       </div>
     </div>
-    <div class="modal-foot"><button class="plain" id="undoArt" data-icon="again">Undo</button><span class="spacer"></span><button class="plain" data-close>Cancel</button><button class="primary" id="applyArt" data-icon="check">Apply</button></div>
+    <div class="modal-foot">
+      <button class="plain" id="frameBack" data-icon="back" data-close hidden>Back</button>
+      <button class="plain" id="undoArt" data-icon="again">Undo</button>
+      <span class="spacer"></span><span id="currentFrame" role="status" hidden></span>
+      <button class="plain" id="cancelArt" data-close>Cancel</button>
+      <button class="primary" id="applyArt" data-icon="check">Apply</button>
+    </div>
   </dialog>
   <dialog id="printer" aria-labelledby="printTitle">
     <div class="modal-head"><h2 id="printTitle">Print preview</h2><button data-close class="plain square" data-icon="x" aria-label="Cancel printing"></button></div>

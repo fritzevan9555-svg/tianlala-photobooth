@@ -1,4 +1,4 @@
-TIANLALA PHOTOBOOTH  /  FLASHBOX 1.4
+TIANLALA PHOTOBOOTH  /  FLASHBOX 1.4.1
 Windows x64  •  Operator guide
 
 GET STARTED
@@ -22,12 +22,12 @@ GET STARTED
    Click Test print, inspect the preview, then confirm Print for one real sheet.
    The separate Windows print dialog is available to an operator.
 
-4. Use Click to Start, select the layout, open the camera and press Take photos.
+4. Tap Click to Start, then select Strip, Grid or Single. Tap Choose a frame,
+   preview the frame, then tap Open camera and Take photos.
    The countdown runs once per shot. Choose Stickers & more, change the frame or tap
    one thumbnail to retake. Save & finish writes the final JPEG. Print saves a
    copy first. Open Gallery to reprint, offer a new QR code or open the folder.
-   For a GIF or video, choose the format, press Record and wait for the timer.
-   Review your clip, retake it or use Save to phone or Save & finish.
+   If guest editing is disabled, the booth uses the event frame directly.
 
 5. Set up Settings > Booth > Guest mode when the hardware is ready. Save settings.
    The booth opens full screen, hides operator controls, keeps the display awake
@@ -45,16 +45,16 @@ MAKE IT YOURS
 
 Settings > Start screen
    The velvet theme uses the TIANLALA artwork and a separate start button.
-   Set a fixed layout to go directly to the camera. Change the booth name,
+   Set a fixed layout to skip the format picker. Change the booth name,
    logo, background, button or colors. The headline and second line appear on
    the layout picker. To use your own full-screen design, choose Tap anywhere
    poster and upload an image. Choose Match the welcome screen, Tianlala
    velvet, Charcoal & gold or Studio light. Preview formats lets you inspect
-   the five choices. A fixed format skips the picker. Button color applies
+   the three choices. A fixed photo format skips the picker. Button color applies
    to the velvet welcome screen and the dark themes' main actions.
 
 Settings > Frames
-   Browse 60 styles and 43 decoration patterns. Adjust the title, frame,
+   Browse 120 styles and 43 decoration patterns. Adjust the title, frame,
    date, type, logo, color, border and corners. A PNG overlay is separate for
    each layout. Use transparent openings over the photos. For strips use
    600 × 1800 pixels. For grid and single use 1800 × 1200. Preview the crop.
@@ -69,12 +69,12 @@ Settings > Frames > Templates & stickers
    all four grid shots. Big first shot and Big last shot fit both strip lengths.
    Switching templates changes cropping. Check every face before printing.
 
-   Choose Frames to browse all 60 or pick Tea shop, Romance, Celebration,
-   Outdoors, Friends or After hours. Switch off Illustrated accents to hide
+   Browse all 120 frames or filter by collection. Options include Christmas,
+   New Year, Cute, Seaside and Arcade. Switch off Illustrated accents to hide
    the two built-in stickers on a new frame. Choose Decoration > None to turn
    off repeated borders. The frame and its colors apply to all photo formats.
 
-   Under Stickers, choose from 48 illustrations in six collections. Add up
+   Under Stickers, choose from 64 illustrations in eight collections. Add up
    to 20 per design. Drag a sticker or select it and tap where you want it.
    Use + and − to resize. Use the curved arrows to rotate. The overlapping
    squares duplicate the selected sticker. Use Remove to delete it or Undo
@@ -93,7 +93,7 @@ Guest photo review > Stickers & more
 Settings > Booth > Export design
    Copy the .flashbox file to another booth. Choose Import design, check the
    preview and save settings. Each PC keeps its own gallery, camera, printer,
-   sample mode, guest mode, printing permission, microphone, sharing mode,
+   sample mode, guest mode, printing permission, sharing mode,
    Wi-Fi settings and pairing. Verify those choices locally.
 
 GIF, VIDEO AND PHONE DOWNLOADS
@@ -105,20 +105,19 @@ Settings > Sharing
    selected, connect the phone to the booth network instead. Go back and use
    Save settings to keep your changes. Test each PC after moving to a venue.
 
-   GIFs loop 30 frames over 3 seconds at 480 × 270. Video is 1280 × 720 for
-   5, 10 or 15 seconds. MP4 is preferred, with WebM as a fallback. Test on the
-   phones used at your venue. Audio is off by default. Enabling the default
-   microphone opens it during video preview and includes sound in saved video.
-   Make sure guests know when audio is on. Sample mode never uses the microphone.
-   The Frames logo and event name carry over into clips. Only photos print.
+   When QR sharing is enabled, let guests know the booth captures a short
+   silent clip around each shutter press. Each approved shot gets a 1.5 second
+   GIF. One 1280 × 720 video combines the same clips in order. Retaking a shot
+   also replaces its clip. The camera never needs microphone access. Turn QR
+   sharing off to capture stills only. Sample mode simulates movement.
 
 Save to phone
    Each code opens a single session for 15 minutes. Anyone with the code can
    select individual files or download the whole ZIP. Keep the code private.
-   New photo albums include the edited layout, unframed pictures, a GIF and a
-   silent video recap made from the approved stills. The first QR takes a few
-   seconds to prepare. Video and GIF sessions also include frame grabs and a
-   strip. Older saves and items saved with sharing off may have one file only.
+   New albums include the finished layout, unframed pictures, one GIF per
+   photo and one combined video. Preparing the album takes a few
+   seconds to prepare. Older saves and items saved with sharing off may
+   have one file only.
    Each new code is independent. Downloaded copies remain on guests' devices.
    Press Finish after scanning. If delivery fails, use Gallery later to retry.
    The maximum transfer size is just under 16 MiB.
@@ -162,10 +161,16 @@ Grid and single photos fill one landscape sheet. The printer driver controls
 paper, margins, ribbon, borderless overscan and cutting. Check the center cut
 on real media. The software cannot confirm that a physical print came out.
 
-If a print stalls, inspect the printer and Windows queue before retrying.
-Flashbox never intentionally retries an uncertain print automatically. Guest
-printing requires a direct printer selection. A guest can send one sheet per
-print confirmation. Use Gallery for operator reprints.
+If a print stalls, inspect the output tray and the Windows queue. Flashbox
+remembers an unconfirmed job across restarts. Leave guest mode, open Settings
+> Devices and select Review interrupted print. Check whether the sheet came
+out and let the queue clear before resuming. Resuming never sends a copy.
+Use Gallery for an operator reprint only if needed.
+
+Select the printer by name if you have multiple SELPHY queues. Direct prints
+require verified 4 × 6 or postcard paper. A paused or failed job, a job at
+least 10 minutes old or a full queue can block new submissions. If Windows
+returns a landscape page, Flashbox rotates the complete sheet to fit.
 
 DEVICE SETUP
 
@@ -181,6 +186,12 @@ disconnects, a stalled feed, slow video and resolution below 720p. Start at
 and PC performance. The actual resolution can differ from the preference.
 The preference stays on this PC when transferring designs. It affects the
 source image. Saved video, GIF and print dimensions stay the same.
+
+Flashbox waits for new camera frames before enabling the shutter and taking
+each picture. After a disconnect, completed shots in the current strip or
+grid stay in memory. Reconnect the selected camera, then press Continue to
+take the missing shots. Cancel, leaving the session or the guest idle reset
+clears a partial sequence. A failed retake leaves the original photo intact.
 
 Find a driver or setup guide searches 270 camera and 3,308 printer references.
 Filter by device type and brand or enter part of a model number. Each result

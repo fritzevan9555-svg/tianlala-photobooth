@@ -1,6 +1,6 @@
 'use strict'
 // The original indices are part of the saved .flashbox format.
-const frameCollections=['Original','Tea shop','Romance','Celebration','Outdoors','Friends','After hours']
+const frameCollections=['Original','Tea shop','Romance','Celebration','Outdoors','Friends','After hours','Christmas','New Year','Cute','Seaside','Arcade','Travel','Elegant','Festivals','Monochrome','Desserts','Dreamland']
 themes.push(
   ['Honeycomb','fff2c9','532e0c','cd8429','Honeycomb','Display',0,25],
   ['Taro swirl','eee1ff','432c65','a476d0','Loops','Marker',1,41],
@@ -31,11 +31,88 @@ themes.push(
   ['Cloud nine','e9e2fb','473575','9980cb','Loops','Marker',44,42],
   ['Planet pop','141632','e9eaff','8788f2','Tiles','Consolas',45,41],
   ['Backstage','272324','fff4da','daa164','Film','Consolas',47,20],
-  ['Good vibes','ffb644','432010','ab4d23','Sprinkles','Display',46,38]
+  ['Good vibes','ffb644','432010','ab4d23','Sprinkles','Display',46,38],
+  // Christmas
+  ['Christmas Eve','9c1024','fff4ce','ffda83','Snow','Georgia',48,12],
+  ['North Pole','d8f4fc','1b4767','5d9dbd','Snow','Display',50,49],
+  ['Gingerbread house','935035','fff4e1','fff0bf','Lace','Marker',51,52],
+  ['Holly & pine','104431','fff3ca','d7b65b','Leaves','Georgia',53,48],
+  ['Santa mail','fff0d9','ad1b32','cc293c','Air mail','Consolas',49,52],
+  ['Sugarplum snow','fce3f4','733259','c06197','Pearls','Marker',53,50],
+  ['Cookie swap','fff7df','6e3021','d04038','Gingham','Display',51,12],
+  // New Year
+  ['Midnight toast','12142b','fff7cc','eab955','Deco','Georgia',54,55],
+  ['Firework sky','242461','fff4fc','fea4d8','Sparkles','Display',55,41],
+  ['Countdown','111f24','abf9dc','4ae7ba','Film','Consolas',54,19],
+  ['Gold confetti','ffedbf','663718','b06c16','Confetti','Georgia',22,54],
+  ['New Year neon','4b164d','fff6ef','fc70bf','Ribbons','Marker',19,55],
+  ['First sunrise','ffd4af','832f30','da5446','Suns','Display',42,54],
+  // Cute
+  ['Bunny bows','ffe0ed','871d58','df6593','Bows','Marker',34,11],
+  ['Panda picnic','dcf7d9','194a39','66a98b','Gingham','Display',37,3],
+  ['Teddy dreams','e4dcff','51336c','9575c6','Moons','Georgia',35,43],
+  ['Kitty hearts','ffbbcc','721934','da325d','Hearts','Display',32,8],
+  ['Froggy garden','dbf1cd','285036','659b36','Daisies','Marker',36,28],
+  ['Chick parade','fff2a6','6c3e18','fa9535','Smiles','DM',38,24],
+  ['Puppy wishes','c9ecff','23426f','699bd3','Stars','Marker',33,44],
+  // Seaside
+  ['Pearl cove','ffefe6','843942','ce6472','Pearls','Georgia',56,41],
+  ['Turtle lagoon','9aeada','133e4d','258a89','Bubbles','Display',57,56],
+  ['Surf break','0b5784','fff5e6','75e1ed','Waves','Marker',57,42],
+  ['Coral sunset','fc987c','541b35','fff0b9','Suns','Georgia',31,56],
+  ['Island postcards','fff5ca','164e55','228986','Stripes','Consolas',56,47],
+  // Arcade
+  ['Player one','181334','80fde1','eb47ab','Lightning','Consolas',58,59],
+  ['Pixel pals','7349c5','fff6d7','62e2cd','Checks','Display',59,8],
+  ['High score','f9da41','191639','354aa1','Chevron','Consolas',16,58],
+  ['Bonus level','084137','f4ffc1','91f877','Tiles','Display',59,40],
+  ['Dance battle','ff67bb','311450','fff372','Music','Marker',58,21],
+  // Travel
+  ['Boarding pass','f4ebcf','0e355b','b53a36','Air mail','Consolas',61,60],
+  ['City lights','162841','f4e2be','ffa447','Film','Display',60,20],
+  ['Cloud hopping','d2eaff','25356c','627dd3','Loops','Marker',61,44],
+  ['Safari club','c7b181','372816','556c32','Leaves','Georgia',60,31],
+  ['Red eye flight','352150','ffe4ee','c0b2ff','Moons','Consolas',43,61],
+  // Elegant
+  ['Swan lake','dae6e7','204859','76a7b3','Lace','Georgia',62,24],
+  ['Diamond noir','141416','fffdf2','c8c6ce','Diamonds','Georgia',63,41],
+  ['Rose gold','fcdfce','5b2536','b16457','Deco','Georgia',63,11],
+  ['Garden vows','f5f1d8','4c5633','859567','Tulips','Marker',62,14],
+  ['Royal sapphire','1a2753','ffeec1','efc681','Crowns','Display',16,63],
+  // Festivals
+  ['Lunar festival','bb1024','fff3bd','ffd264','Diamonds','Georgia',53,55],
+  ['Eid moon','095653','fff7cf','fdce69','Moons','Georgia',43,41],
+  ['Valentine date','8b1455','ffedfb','fe8eba','Hearts','Marker',9,15],
+  ['Spooky party','361b41','ffc466','ff8b42','Stars','Display',59,43],
+  ['Spring parade','ffefad','643158','fc658b','Bunting','Display',27,26],
+  // Monochrome
+  ['Darkroom','161616','f7f7f7','bebebe','Film','Consolas'],
+  ['Piano keys','fafafa','181818','080808','Checks','Georgia'],
+  ['Soft graphite','d4d4d4','242424','676767','Rules','Marker'],
+  ['Ink & silk','292929','fcfcfc','ffffff','Lace','Georgia'],
+  ['Silver screen','ededed','141414','777777','Deco','Display'],
+  // Desserts
+  ['Berry sundae','fce5d5','752727','e25262','Seeds','Marker',2,3],
+  ['Peach parfait','ffc1a8','7d2d40','ffffcc','Sprinkles','Georgia',4,2],
+  ['Cherry cola','882437','fff4dd','ff8475','Checks','Display',5,47],
+  ['Sugar rush','bef4eb','45458a','7f60c8','Dots','Marker',6,7],
+  ['Cookie monster','3a557b','fff3ca','ffbb6a','Gingham','DM',51,35],
+  // Dreamland
+  ['Moon bunnies','a999df','251840','fcf2ca','Stars','Marker',34,43],
+  ['Cosmic orbit','0b1842','e0ecff','7aafff','Rings','Consolas',45,61],
+  ['Rainbow meadow','daf6fc','30346a','a58be1','Petals','Display',44,26],
+  ['Butterfly wish','fdd0ee','593b6a','9152a2','Butterflies','Georgia',27,40],
+  ['Starlit spell','332331','f9daff','eab1f9','Sparkles','Marker',63,43]
 )
 const newPatterns=['Honeycomb','Loops','Seeds','Gingham','Sprinkles','Air mail','Pearls','Lace','Bunting','Ribbons','Tiles','Petals','Paws']
 decorations.push(...newPatterns)
-function frameCollection(n){return n<30?0:1+Math.floor((n-30)/5)}
+function frameCollection(n){
+  if(n>=80)return 10+Math.floor((n-80)/5)
+  if(n>=73)return 9
+  if(n>=67)return 8
+  if(n>=60)return 7
+  return n<30?0:1+Math.floor((n-30)/5)
+}
 function extraPattern(g,kind,color,i){
   const line=(d,c=color,w=.14)=>{g.lineWidth=w;g.strokeStyle=c;g.stroke(new Path2D(d))}
   const fill=d=>g.fill(new Path2D(d))

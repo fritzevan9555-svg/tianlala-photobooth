@@ -40,6 +40,10 @@ function serialized(c) {
   return {...c,logo:c.logo?.src||null,background:c.background?.src||null,startLogo:c.startLogo?.src||null,
     overlays:Object.fromEntries(Object.entries(c.overlays).map(([k,v])=>[k,v.src]))}
 }
+// Earlier releases could skip the picker and launch a recording directly.
+function migrateFormat(data) {
+  if(data.fixed==='gif'||data.fixed==='video')data.fixed=''
+}
 async function loadConfig() {
   db=await new Promise((resolve,reject)=>{
     const req=indexedDB.open('Flashbox',1)
@@ -52,6 +56,9 @@ async function loadConfig() {
     req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)
   })
   if (!data)return
+  migrateFormat(data)
+  delete data.microphone
+  delete data.duration
   for(const k of ['logo','background','startLogo']) if(data[k]) data[k]=await decodeImage(data[k])
   for(const [k,v] of Object.entries(data.overlays)) data.overlays[k]=await decodeImage(v)
   config={...defaults,...data}
@@ -118,8 +125,8 @@ function monitorTest(ticket,v,track) {
   cameraTimer=setInterval(()=>{
     if(ticket!==setupTicket)return
     if(track.readyState==='ended')return ended()
-    const now=performance.now(),count=v.getVideoPlaybackQuality().totalVideoFrames
-    if(count>frames)last=now
+    const now=performance.now(),count=deliveredFrames(v)
+    if(usableFeed(v,setupStream)&&count>frames)last=now
     if(now-last>5500)return testFailed(ticket,'Video stopped arriving. Check the USB connection or close other camera apps, then retry.')
     if(now-then<1500||!v.videoWidth)return
     const rate=Math.round(1000*(count-frames)/(now-then))
@@ -149,6 +156,7 @@ async function scan() {
 }
 function activateTab(id) {
   if(id==='sharingTab')sharingSettings()
+  if(id==='cameraTab')refreshPrintHold()
   if(id!=='cameraTab')stopTest()
   else if(!scanning)updatePrinter()
   all('.panel').forEach(el=>el.hidden=id!==el.id)
@@ -296,10 +304,34 @@ artwork('overlayBtn','overlayFile','clearOverlay','overlay',2200)
 $('logs').onclick=()=>call('logs')
 let directory, checkId=0, pageStart=0
 const perPage=125
+let holdRequest=0
+async function refreshPrintHold(){
+  const request=++holdRequest
+  try{
+    const record=await call('pendingPrint')
+    if(request!==holdRequest)return
+    $('printHold').hidden=!record
+    if(!record)return
+    const time=record.started?' at '+new Date(record.started).toLocaleString():''
+    $('holdReason').textContent='Printing paused. Check the output and Windows queue for '+(record.printer||'the last print')+time+'.'
+    $('resolvePrint').disabled=false
+    $('resolvePrint').onclick=async()=>{
+      $('resolvePrint').disabled=true
+      try{
+        if(await call('resolvePrint',record.id)){
+          toast('Printing resumed. No copy was resent.')
+          await refreshPrintHold()
+          updatePrinter()
+        }
+      }catch(e){$('holdReason').textContent=e.message.replace(/^.*?Error: /,'')}
+      finally{$('resolvePrint').disabled=false}
+    }
+  }catch(e){if(request===holdRequest)showError(e)}
+}
 async function updatePrinter() {
   const id=++checkId
   const p=$('pickPrinter')
-  const printer=p.value==='auto'?[...p.options].find(o=>/SELPHY CP1000/i.test(o.value))?.value:p.value
+  const printer=preferredQueue(p.value,[...p.options].map(o=>o.value))
   const output=$('printerHealth'),hardware=$('cameraHardware')
   $('paperSize').textContent=''
   output.classList.remove('problem')
@@ -386,13 +418,14 @@ function designPayload(c) {
 async function parseDesign(text,local) {
   const {format,design}=JSON.parse(text)
   if(format!=='Flashbox-1'||!design||typeof design!=='object')throw Error('Choose a Flashbox design file.')
+  migrateFormat(design)
   const data=copyConfig(defaults)
   function invalid(field) {throw Error('Check the design file. Invalid '+field+'.')}
   for(const [k,v] of Object.entries(defaults)) {
     if(localKeys.includes(k)) {data[k]=local[k];continue}
     if(['overlays','background','logo','startLogo','templates','stickers'].includes(k))continue
     const input=design[k],el=$(k)
-    if(['duration','skin','frameArt'].includes(k)&&input===undefined)continue
+    if(k==='duration'||(['skin','frameArt'].includes(k)&&input===undefined))continue
     if(typeof input!==typeof v)invalid(k)
     if(typeof input==='number'&&!Number.isInteger(input))invalid(k)
     if(el?.tagName==='SELECT'&&![...el.options].some(o=>o.value===String(input)))invalid(k)

@@ -137,6 +137,7 @@ h1{letter-spacing:-.054em;word-spacing:.035em;font-size:calc(clamp(75px,10.5cqw,
 .subnav{justify-content:space-between;gap:18px;position:relative;min-height:52px;margin:0 var(--inset)}
 .subnav h2{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:clamp(23px,2.55vw,36px)}
 .subnav button{min-height:44px}
+#liveNotice{max-width:28%;text-align:right;font-size:clamp(12px,1.15vw,17px);line-height:1.2;font-weight:650}
 #capture,#detail{height:calc(100dvh - var(--header));display:grid;grid-template-rows:auto 1fr auto;gap:clamp(10px,2.3vh,30px);padding-bottom:3vh}
 .stage,.proof{display:grid;place-items:center;min-height:0;min-width:0;container-type:size}
 #viewfinder{position:relative;isolation:isolate;overflow:hidden;background:#272622;border-radius:24px;box-shadow:0 12px 36px #291b1019;width:min(88cqw,100cqh*var(--ratio));aspect-ratio:var(--ratio);color:#fff}
@@ -278,6 +279,11 @@ details p{margin-top:12px}
   #app,dialog,dialog::backdrop{display:none!important}
   #paper[hidden]{display:block!important;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(100vw,4in);height:min(100vh,6in);object-fit:contain}
 }
+/* Some photo drivers return landscape media even for portrait jobs. Rotate
+   the complete sheet around its center, preserving the two-strip cut line. */
+@media print and (orientation:landscape){
+  #paper[hidden]{width:min(100vh,4in);height:min(100vw,6in);transform:translate(-50%,-50%) rotate(-90deg)}
+}
 
 .custom-home #home,.custom-home:not(.poster-mode) header{position:relative}
 .custom-home:not(.poster-mode) header{z-index:1}
@@ -327,11 +333,8 @@ details p{margin-top:12px}
 #themeGallery canvas{width:min(84px,100%);box-shadow:0 2px 7px #4920092e}
 #themeGallery button:hover,#themeGallery button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--red);background:#ffede8}
 /* Capture formats, clip playback and phone delivery */
-#layouts{grid-template-columns:repeat(6,1fr);gap:clamp(8px,1cqw,14px);margin-bottom:1.6cqw}
-#layouts button{grid-column:span 2;height:clamp(80px,8.4cqw,114px)}
-#layouts button.moving{grid-column:span 3;height:clamp(50px,5cqw,68px);flex-direction:row}
-#layouts button.moving[aria-pressed=true]::after{top:calc(50% - .52em)}
-#layouts .moving .ico{width:1.45em;height:1.45em}
+#layouts{gap:clamp(8px,1cqw,14px);margin-bottom:1.6cqw}
+#layouts button{height:clamp(80px,8.4cqw,114px)}
 .welcome h1{font-size:calc(clamp(64px,min(9.75cqw,13vh),145px)*var(--title-scale,1))}
 .lead{margin-top:3.4cqw}
 #motion .proof>*{width:100%;border-radius:18px;background:#241d19;aspect-ratio:16/9}
@@ -352,7 +355,6 @@ details p{margin-top:12px}
  .welcome h1{font-size:calc(min(8.5cqw,11vh)*var(--title-scale,1))}
  .lead{margin:3vh 0 1.5vh}
  #layouts button{height:clamp(72px,12.3vh,90px)}
- #layouts button.moving{height:48px}
  #home:not(.poster-mode #home){padding:0 0 1vh}
 }
 @media(max-width:950px){

@@ -26,13 +26,13 @@ async function setFull(on) {
 $('fullBtn').onclick=()=>setFull(!fullscreen)
 function choose(kind,c=config) {
   layout=kind
-  for (const el of all('[data-layout]'))el.setAttribute('aria-pressed',String(el.dataset.layout===layout))
+  for (const el of all('#layouts [data-layout]'))el.setAttribute('aria-pressed',String(el.dataset.layout===layout))
   const n=geometry(c,layout).count
   if(isMotion())label($('shotStat'),layout==='gif'?'gif':'movie',clipLabel(c))
   else label($('shotStat'),'camera',n+' photo'+(n===1?'':'s'))
   label($('timeStat'),'timer',c.delay+'s timer')
 }
-all('[data-layout]').forEach(el=>el.onclick=()=>choose(el.dataset.layout))
+all('#layouts [data-layout]').forEach(el=>el.onclick=()=>choose(el.dataset.layout))
 // Use small copies of the bundled sample shots. The format picker never loads guest media.
 let formatImages
 function formatPreviews(count){
@@ -41,21 +41,20 @@ function formatPreviews(count){
     crop(tile.getContext('2d'),shot,0,0,320,210)
     return tile.toDataURL('image/jpeg',.93)
   })
-  for(const el of all('[data-layout]')){
+  for(const el of all('#layouts [data-layout]')){
     const kind=el.dataset.layout
     if(el.querySelector('.format-art')&&(kind!=='strip'||el.dataset.count===String(count)))continue
     el.querySelector('.format-art')?.remove()
     const art=document.createElement('span')
     art.className='format-art'
     art.setAttribute('aria-hidden','true')
-    const sets={strip:[0,1,2,3].slice(0,count),grid:[3,2,1,5],single:[0],gif:[0,2,1],video:[2]}
+    const sets={strip:[0,1,2,3].slice(0,count),grid:[3,2,1,5],single:[0]}
     for(const i of sets[kind]){
       const tile=new Image(320,210)
       tile.alt=''
       tile.src=formatImages[i]
       art.append(tile)
     }
-    if(kind==='gif'||kind==='video')art.append(icon(kind==='gif'?'gif':'play'))
     el.dataset.count=String(count)
     el.prepend(art)
   }
@@ -99,7 +98,8 @@ function paintHome(c,skipPoster=false) {
   $('eventTag').hidden=!c.eventName;$('eventTag').textContent=c.eventName
   $('sampleTitle').textContent=c.eventName||c.brand
   $('sampleTitle').style.fontSize=Math.min(3.22,40/Math.max(1,$('sampleTitle').textContent.length))+'cqw'
-  $('start').replaceChildren(skipPoster?'Open camera':c.cta,icon('arrow'))
+  const next=guest&&!c.allowEdit?'Open camera':'Choose a frame'
+  $('start').replaceChildren(skipPoster?next:c.cta,icon('arrow'))
   $('velvet').hidden=!velvet
   $('startMark').hidden=!c.startLogo&&c.brand!=='TIANLALA'
   $('startMark').src=c.startLogo?.src||'tianlala.svg'
@@ -117,6 +117,7 @@ function paintHome(c,skipPoster=false) {
   choose(c.fixed||layout,c)
 }
 function goHome() {
+  liveShots=new WeakMap()
   stopCamera()
   releaseEditor()
   clearPlayback()
@@ -130,11 +131,18 @@ function goHome() {
   navigate('home')
   paintHome(config)
 }
-$('poster').onclick=$('enter').onclick=()=>{lastActive=Date.now();config.fixed?start():paintHome(config,true)}
-$('start').onclick=start
-function start() {
+let pickedBeforeCamera=false
+function pickFrame(design=config){
+  if(guest&&!config.allowEdit)return start()
+  lastActive=Date.now()
+  openEditor('frames',false,design)
+}
+$('poster').onclick=$('enter').onclick=()=>{lastActive=Date.now();config.fixed?pickFrame():paintHome(config,true)}
+$('start').onclick=()=>pickFrame()
+function start(design) {
   submitted=false
-  photos=[];edit=copyConfig(config);filter='Original';saved='';sessionDate=new Date()
+  pickedBeforeCamera=!!design
+  photos=[];edit=copyConfig(design||config);filter='Original';saved='';sessionDate=new Date()
   sampleRun=config.sampleMode
   capture(-1)
 }
@@ -157,8 +165,33 @@ async function openCamera(id,recordAudio=false,preferredHeight=config.cameraHeig
   try{return await Promise.race([request,timeout])}
   finally{clearTimeout(timer)}
 }
+// A MediaStream clock can advance even if the driver stops delivering pictures.
+// Count displayed frames and require a new one at each shutter boundary.
+function deliveredFrames(video) {
+  const {totalVideoFrames,droppedVideoFrames}=video.getVideoPlaybackQuality()
+  return totalVideoFrames-(droppedVideoFrames||0)
+}
+function usableFeed(v,stream) {
+  const track=stream?.getVideoTracks()[0]
+  return v.srcObject===stream&&stream?.active&&track?.readyState==='live'&&!track.muted&&
+    !v.paused&&v.readyState>=2&&v.videoWidth>0&&v.videoHeight>0
+}
+function stalledCamera(){
+  return new DOMException('No fresh camera frame','CameraStalled')
+}
+async function freshFrame(ticket,timeout=1600) {
+  const v=$('video'),stream=liveStream,initial=deliveredFrames(v)
+  const until=performance.now()+timeout
+  while(ticket===runId){
+    if(!stream?.active||performance.now()>=until)throw stalledCamera()
+    if(usableFeed(v,stream)&&deliveredFrames(v)>initial)return true
+    await wait(20)
+  }
+  return false
+}
 function cameraMessage(err) {
-  if(layout==='video'&&edit.microphone)return 'Check the camera, default microphone and Windows permissions. The operator can also disable audio in Sharing.'
+  if(err.name==='CameraStalled')return 'The camera stopped sending pictures. Check the cable, then try again.'
+  if(layout==='video'&&edit?.microphone)return 'Check the camera, default microphone and Windows permissions. The operator can also disable audio in Sharing.'
   if(err.name==='NotAllowedError')return 'Enable camera access for desktop apps in Windows privacy settings.'
   if(['NotFoundError','OverconstrainedError'].includes(err.name))return 'Plug in a camera or choose another camera in Settings → Devices.'
   return 'Close other camera apps and make sure the webcam is connected, then try again.'
@@ -180,7 +213,8 @@ navigator.mediaDevices?.addEventListener('devicechange',()=>{
     cameraRetry=setTimeout(()=>capture(retaking,true),800)
   }
 })
-function captureButtons(n=0) {
+function captureButtons(n=retaking<0?photos.length:0) {
+  $('liveNotice').hidden=sampleRun||config.shareMode==='off'
   const {count,rects}=geometry(edit,layout)
   const [, ,fw,fh]=rects[retaking>=0?retaking:n]
   $('viewfinder').style.setProperty('--ratio',String(isMotion()?16/9:fw/fh))
@@ -188,9 +222,9 @@ function captureButtons(n=0) {
   $('mirror').setAttribute('aria-pressed',String(edit.flip))
   $('captureBack').disabled=busy
   $('cancelRun').hidden=!busy;$('shutter').hidden=busy
-  const msg=retaking>=0?'Retake photo '+(retaking+1):busy?'Photo '+(n+1)+' of '+count:'Get ready'
+  const msg=retaking>=0?'Retake photo '+(retaking+1):busy||n?'Photo '+(n+1)+' of '+count:'Get ready'
   $('captureTitle').textContent=msg
-  label($('shutter'),'camera',retaking>=0?'Retake photo':count===1?'Take photo':'Take '+count+' photos')
+  label($('shutter'),'camera',retaking>=0?'Retake photo':n?'Continue with photo '+(n+1):count===1?'Take photo':'Take '+count+' photos')
   const dots=[]
   for(let i=0;i<count;i++) {
     const dot=document.createElement('i')
@@ -233,16 +267,17 @@ async function capture(index,reconnect=false) {
       for(const track of stream.getTracks())track.onended=()=>{if(ticket===runId)cameraFailed(new Error())}
       $('video').srcObject=stream
       const v=$('video')
-      let lastFrame=-1, stalled=0
+      let lastFrame=-1, lastDelivery=performance.now()
       cameraWatch=setInterval(()=>{
         if(ticket!==runId)return
-        if(v.currentTime===lastFrame||v.readyState<2||stream.getVideoTracks()[0].muted)stalled++
-        else stalled=0
-        lastFrame=v.currentTime
-        if(stalled>=7)cameraFailed(Error('No video frames'))
-      },1000)
+        const count=deliveredFrames(v)
+        if(usableFeed(v,stream)&&count>lastFrame)lastDelivery=performance.now()
+        lastFrame=count
+        if(!stream.active||stream.getTracks().some(t=>t.readyState==='ended')||
+          performance.now()-lastDelivery>(busy?1600:6000))cameraFailed(stalledCamera())
+      },250)
       await v.play()
-      if(ticket!==runId)return
+      if(ticket!==runId||!await freshFrame(ticket,5000))return
       $('cameraStatus').hidden=true
       captureButtons()
     } catch(e){if(ticket===runId)cameraFailed(e);return}
@@ -252,9 +287,17 @@ async function capture(index,reconnect=false) {
 }
 $('mirror').onclick=()=>{edit.flip=!edit.flip;captureButtons()}
 $('retry').onclick=()=>capture(retaking)
-$('trySample').onclick=()=>{sampleRun=true;capture(-1)}
-$('captureBack').onclick=()=>{stopCamera();if(retaking>=0)review();else goHome()}
-$('cancelRun').onclick=()=>capture(retaking)
+$('trySample').onclick=()=>{photos=[];sampleRun=true;capture(-1)}
+$('captureBack').onclick=()=>{
+  if(retaking>=0){stopCamera();review();return}
+  const previous=pickedBeforeCamera?edit:null
+  goHome()
+  if(previous){
+    if(!config.fixed&&['poster','velvet'].includes(config.artMode))paintHome(config,true)
+    pickFrame(previous)
+  }
+}
+$('cancelRun').onclick=()=>{if(retaking<0)photos=[];capture(retaking)}
 function tone(frequency) {
   if(!config.sounds)return
   try {
@@ -269,7 +312,7 @@ function tone(frequency) {
 function take(n) {
   if(sampleRun)return demoShots[n]
   const video=$('video')
-  if(!video.videoWidth||video.readyState<2||!liveStream?.active||liveStream.getVideoTracks()[0].muted)throw Error('Missing frame')
+  if(!usableFeed(video,liveStream))throw stalledCamera()
   const canvas=makeCanvas(video.videoWidth,video.videoHeight)
   const g=canvas.getContext('2d')
   if(edit.flip){g.translate(canvas.width,0);g.scale(-1,1)}
@@ -282,27 +325,50 @@ $('shutter').onclick=async()=>{
   busy=true
   $('cancelRun').hidden=false
   if(isMotion())return recordClip(ticket)
-  const sequence=retaking>=0?[retaking]:geometry(edit,layout).rects.map((_,i)=>i)
+  const sequence=retaking>=0?[retaking]:geometry(edit,layout).rects.map((_,i)=>i).slice(photos.length)
   const batch=photos.slice()
   for (const n of sequence) {
+    const frames=config.shareMode!=='off'?[]:null
     captureButtons(n)
     if(sampleRun)showSample(n)
-    const frameStart=$('video').currentTime
     for(let left=config.delay;left>0;left--) {
       $('countdown').hidden=false;$('countdown').textContent=left
       tone(640)
-      await wait(1000)
+      if(frames&&!sampleRun&&left===1){
+        try{
+          const end=performance.now()+1000
+          await sampleLiveFrames(frames,2,9,ticket)
+          await wait(Math.max(0,end-performance.now()))
+        }catch(e){if(ticket===runId)cameraFailed(e);return}
+      }else await wait(1000)
       if(ticket!==runId)return
     }
     $('countdown').hidden=true
     try {
-      if(!sampleRun&&$('video').currentTime===frameStart)throw Error('Camera stopped')
+      if(!sampleRun&&!await freshFrame(ticket))return
       batch[n]=take(n)
-    } catch(e){cameraFailed(e);return}
+    } catch(e){if(ticket===runId)cameraFailed(e);return}
     tone(1060)
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
       $('flash').animate([{opacity:.86},{opacity:0}],{duration:310})
-    await wait(500)
+    if(frames){
+      try{
+        if(sampleRun){
+          // Sample mode never opens a camera. Its preview uses bundled artwork.
+          for(let i=0;i<liveCount;i++)frames.push(liveFrame(batch[n],false,1+.045*Math.sin(i*Math.PI/liveCount)))
+        }else{
+          frames.push(liveFrame(batch[n]))
+          await sampleLiveFrames(frames,1,6,ticket)
+          if(ticket!==runId)return
+        }
+        liveShots.set(batch[n],frames)
+      }catch(e){if(ticket===runId)cameraFailed(e);return}
+    }
+    if(n===sequence.at(-1))break
+    // Only retain completed shots in this session. A retry resumes this batch,
+    // while explicit cancellation or the idle reset clears it.
+    photos=batch.slice()
+    if(!frames||sampleRun)await wait(500)
     if(ticket!==runId)return
   }
   photos=batch;saved=''
@@ -353,7 +419,29 @@ $('discardYes').onclick=()=>{$('confirm').close();goHome()}
 async function saveCopy() {
   if(saved)return
   const uri=$('result').toDataURL('image/jpeg',.97)
-  const album=config.shareMode==='off'?null:{stills:photos.map(shotJPEG)}
+  const album=config.shareMode==='off'?null:{stills:photos.map(s=>shotJPEG(s))}
+  if(album&&photos.length&&photos.every(s=>liveShots.has(s))){
+    const selected=photos,valid=()=>page==='review'&&photos===selected
+    const status=$('transfer').open?$('qrStatus'):$('printer').open?$('printInfo'):$('save')
+    const old=status.textContent
+    status.textContent='Preparing live photos…'
+    try{
+      album.live=await makeLiveAlbum(selected,valid)
+      if(!valid())throw Error('Session ended.')
+      const motion=album.live.video.length+album.live.gifs.reduce((sum,b)=>sum+b.length,0)
+      const size=()=>motion+Math.ceil((uri.length+album.stills.reduce((n,s)=>n+s.length,0))*.75)+2048
+      for(const limit of [1920,1440,960,640]){
+        if(size()<16*1024*1024)break
+        album.stills=selected.map(s=>shotJPEG(s,limit,.8))
+      }
+    }catch(e){
+      if(!valid())throw e
+      toast('Live clips unavailable. Saving the photos.')
+    }finally{
+      if(status===$('save'))label(status,'save',old)
+      else status.textContent=old
+    }
+  }
   saved=await call('save',{uri,album})
   refreshReview()
 }
@@ -367,22 +455,28 @@ let printing=false, testPrinting=false, openingPrint=false
 function isBoothPrinter(name) {
   return !/PDF|XPS|OneNote|Fax|Generic \/ Text Only/i.test(name)
 }
+function preferredQueue(preference,choices){
+  if(preference!=='auto')return preference
+  const matches=choices.filter(name=>/SELPHY CP1000/i.test(name))
+  return matches.length===1?matches[0]:''
+}
 async function printPreview(input,test=false) {
-  if(printing||openingPrint||$('printer').open)return
+  if(printing||openingPrint||$('printer').open||guest&&submitted)return
   openingPrint=true
-  const from=page
+  const from=page,ticket=runId,source=test?draft:edit,detail=detailName
   try {
   testPrinting=test
-  makeSheet(input)
   const choices=await call('printers').catch(()=>[])
-  if(page!==from||test&&!$('settings').open)return
+  if(ticket!==runId||page!==from||detail!==detailName||source!==(test?draft:edit)||
+    (test?!$('settings').open:!!document.querySelector('dialog[open]')))return
   const printers=choices.filter(isBoothPrinter)
   const preferred=test?draft.pickPrinter:config.pickPrinter
-  const auto=preferred==='auto'?printers.find(p=>/SELPHY CP1000/i.test(p)):preferred
+  const auto=preferredQueue(preferred,printers)
   if(guest&&!printers.includes(auto)){
     toast('Printing is unavailable. Save your photos and ask the operator for a reprint.')
     return
   }
+  makeSheet(input)
   fillSelect($('destination'),[['','Windows print dialog'],...printers.map(p=>[p,p])])
   $('destination').value=printers.includes(auto)?auto:''
   $('copies').value='1'
@@ -403,7 +497,7 @@ $('print').onclick=()=>printPreview($('result'))
 $('reprint').onclick=()=>printPreview($('savedImage'))
 $('printer').oncancel=e=>{if(printing)e.preventDefault()}
 $('sendPrint').onclick=async()=>{
-  if(printing)return
+  if(printing||!$('printer').open||guest&&submitted)return
   printing=true
   const controls=all('#printer button,#printer select')
   controls.forEach(el=>el.disabled=true)
@@ -415,7 +509,10 @@ $('sendPrint').onclick=async()=>{
     $('printer').close()
     if(ok&&page==='review'&&guest){submitted=true;if(config.shareMode==='off')goHome();else refreshReview()}
     toast(ok?'Sent to printer':'Print canceled')
-  } catch(error){$('printInfo').textContent=(saved?'Photo saved. ':'')+error.message.replace(/^.*?Error: /,'')}
+  } catch(error){
+    $('printInfo').textContent=(saved?'Photo saved. ':'')+error.message.replace(/^.*?Error: /,'')
+    if(!guest&&$('settings').open)refreshPrintHold()
+  }
   finally{controls.forEach(el=>el.disabled=false);printing=false;lastActive=Date.now()}
 }
 function dateLabel(name) {
@@ -466,7 +563,7 @@ $('next').onclick=()=>gallery(galleryOffset+24)
 $('toGallery').onclick=()=>gallery(galleryOffset)
 $('galleryBack').onclick=goHome
 $('folder').onclick=()=>call('folder')
-$('firstSession').onclick=start
+$('firstSession').onclick=()=>{goHome();pickFrame()}
 window.addEventListener('keydown',e=>{
   if (e.repeat||printing||document.querySelector('dialog[open]'))return
   if(previewing){if(e.key==='Escape')$('endPreview').click();return}
@@ -513,7 +610,7 @@ for (const event of ['pointerdown','keydown','input','wheel'])window.addEventLis
   lastActive=Date.now();$('idleNotice').hidden=true
 },true)
 function idleCheck() {
-  const welcome=page==='home'&&(document.querySelector('.welcome').hidden||!['poster','velvet'].includes(config.artMode))
+  const welcome=page==='home'&&!studio?.beforeCamera&&(document.querySelector('.welcome').hidden||!['poster','velvet'].includes(config.artMode))
   if(!guest||busy||printing||$('review').inert||$('motion').inert||welcome){
     lastActive=Date.now();return
   }

@@ -53,6 +53,14 @@
 #removeSticker{color:var(--accent);font-size:14px;padding:0 7px;gap:6px}
 #artAngle,#artSize{font-size:14px;font-weight:700;min-width:39px;text-align:center;font-variant-numeric:tabular-nums}
 #themePicker .modal-foot{padding-block:10px}
+#currentFrame{font-weight:700;font-size:clamp(15px,1.35vw,21px);margin-right:8px;color:var(--accent)}
+#themePicker.before-camera #applyArt{min-height:52px;min-width:min(33vw,242px)}
+#themePicker.before-camera #frameBack{min-height:48px;padding-inline:12px}
+#themePicker.before-camera .art-tools{overflow:hidden}
+#themePicker.before-camera #themeGallery{min-height:0;overscroll-behavior:contain}
+#themePicker.before-camera .art-stage{border-right:1px solid var(--faint)}
+#themePicker.before-camera #artGroups{max-height:clamp(90px,20vh,154px);overflow:auto;padding:2px}
+#themePicker.before-camera #artGroups button{flex:none}
 @media(max-width:980px),(max-height:700px){
   #designer,#designer[data-layout=strip]{grid-template-columns:minmax(0,1fr) minmax(376px,1.3fr)}
   .art-tools{padding:10px 12px 0;gap:7px}

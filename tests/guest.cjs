@@ -54,8 +54,9 @@ async function check(){
     await phone.screenshot({path:path.join(root,'phone-strip.png')})
     console.log('PASS unpaired recovery, single saved copy, QR privacy reset, link retrieval after reset')
     const name=await w.evaluate(async()=>{
-      config.fixed='video';config.duration=15;config.sampleMode=false;goHome()
-      $('enter').click()
+      config.duration=15;config.sampleMode=false;goHome()
+      // Exercise the legacy clip reader with a generated fixture. No picker option exposes it.
+      choose('video');start()
       for(let n=0;n<120&&$('shutter').disabled;n++)await wait(100)
       await $('shutter').onclick()
       if(page!=='motion')throw Error('Video capture failed')
