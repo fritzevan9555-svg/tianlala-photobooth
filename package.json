@@ -1,0 +1,13 @@
+{
+  "name": "flashbox-tools",
+  "private": true,
+  "devDependencies": {
+    "@electron/asar": "4.3.4",
+    "gifenc": "1.0.3",
+    "jsqr": "1.4.0",
+    "miniflare": "5.20261217.1",
+    "playwright-core": "1.66.1",
+    "pngjs": "7.0.0",
+    "qrcode-generator": "2.0.4"
+  }
+}

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#540b12">
+<title>Your keepsake · TIANLALA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff8ed;color:#241b19;font-family:system-ui,-apple-system,sans-serif;text-align:center}header{padding:23px;background:repeating-linear-gradient(88deg,#500709 0,#680c0b 4px,#410606 6px,#5a0a0b 10px);color:#fff9ec;font-weight:900;font-size:25px;letter-spacing:-1px}header small{display:block;font-size:10px;letter-spacing:5px;margin:3px 0 0 4px}.bee{display:inline-block;vertical-align:middle;margin-right:8px}main{margin:0 auto;padding:22px;max-width:550px}h1{font-size:28px;letter-spacing:-1.4px;margin:0 0 15px}p{font-size:15px;line-height:1.45;color:#65514d;margin:12px 0 16px}img,video{display:block;object-fit:contain;max-width:100%;max-height:45vh;margin:0 auto 22px;box-shadow:0 6px 18px #4b251421}video{width:100%;background:#190c0c;border-radius:10px}a,button{display:block;cursor:pointer;text-decoration:none;width:100%;background:#bc2c20;color:white;border:0;padding:16px;font:700 17px system-ui;border-radius:60px;margin:10px 0}button{color:#332017;background:#f7e9d7}small{font-size:12px;color:inherit}#status{white-space:pre-line}[hidden]{display:none!important}
+header{border-bottom:2px solid #ffcd60}
+main{padding-top:clamp(22px,5vh,45px)}
+h1{color:#480911}
+a{background:#3b3b3b;color:#fffaf1}
+button{background:#f5cc7a;color:#341b0f}
+:is(a,button):focus-visible{outline:3px solid #67131c;outline-offset:4px}
+:is(a,button):active{filter:brightness(.9)}
+#expiry{color:#7c2729;font-weight:600}
+body.album header{padding:14px 0;font-size:21px}
+.album main{padding:20px 16px 24px}
+.album h1{font-size:26px;margin:0 0 12px}
+.album #stage{display:grid;place-items:center;height:clamp(180px,36svh,360px);background:#f2e5d5;border:1px solid #ebd6bf;border-radius:18px;overflow:hidden;padding:10px}
+.album #stage>*{max-height:calc(clamp(180px,36svh,360px) - 22px);margin:0;border-radius:4px}
+#items{display:flex;gap:5px;justify-content:center;margin:12px 0 6px}
+#items button{display:grid;place-items:center;margin:0;flex:1;max-width:65px;background:#ead9c5;min-width:0;height:56px;border-radius:10px;padding:2px;border:2px solid transparent;overflow:hidden;color:#4d0712;font-size:12px;font-weight:800}
+#items button[aria-pressed=true]{border-color:#78121b;background:#ffcb62}
+#items button img{width:100%;height:48px;object-fit:cover;box-shadow:none;border-radius:6px;margin:0}
+#position{font-weight:650;font-size:14px;color:#660d19;margin:8px}
+.album #download{background:#590b14}
+.album #all{background:#f4c465;color:#390a0b}
+.album #help{font-size:13px;margin:10px 0}
+.album #share{border:1px solid #cdad97;padding:12px;background:transparent}
+</style>
+<script defer src="/phone.js"></script>
+</head>
+<body>
+<header><svg class="bee" width="34" height="34" viewBox="518 392 232 226" aria-hidden="true"><circle cx="634" cy="505" r="112" fill="#100e09" stroke="#fff4da" stroke-width="3"/><g fill="#ffcb5d"><path d="M643 464Q626 466 607 474C567 460 583 411 617 428Q631 435 643 464M635 476Q649 474 663 476Q666 491 663 505Q644 494 635 476M605 485L622 479Q635 502 659 517L651 533Q619 514 605 485M594 493Q613 524 643 544L632 554Q600 538 583 507L594 493M576 520Q594 545 616 561C587 569 565 544 576 520M675 496C689 501 715 509 715 531C715 558 678 565 666 535Q675 506 675 496"/></g></svg>TIANLALA<small>PHOTOBOOTH</small></header>
+<main>
+<h1 id="title">Opening your file…</h1>
+<p id="status" role="status">Keep this page open while it loads.</p>
+<div id="stage"><img id="pic" alt="Your photo booth image" hidden>
+<video id="clip" playsinline controls loop hidden></video>
+</div>
+<div id="items" role="group" aria-label="Your files" hidden></div>
+<p id="position" aria-live="polite" hidden></p>
+<a id="download" hidden>Download</a>
+<a id="all" hidden>Download all</a>
+<button id="share" hidden>Share or save to Photos</button>
+<button id="retry" hidden>Try again</button>
+<p id="help" hidden>On iPhone, use Share and choose Save Image or Save Video. If your browser downloads the file, look in Files → Downloads.</p>
+<small id="expiry"></small>
+</main>
+</body>
+</html>

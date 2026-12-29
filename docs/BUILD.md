@@ -1,0 +1,82 @@
+# Building Flashbox
+
+[← Back to the booth](../README.md) · [Operator guide](../START%20HERE.txt) · [References](REFERENCES.md)
+
+Use Windows x64, PowerShell 7, Node.js 22.12+ and npm. For booth PCs, the [release packages](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest) include the runtime and mobile setup.
+
+## From a clean checkout
+
+~~~powershell
+npm.cmd ci --ignore-scripts
+.\build.ps1
+.\Flashbox\Flashbox.exe
+~~~
+
+The build checks the Electron 45.8.2 archive against a pinned SHA-256 and packs `src` into `resources\app.asar`. The public checkout has no release registration file. Automatic sharing in that build uses the booth network until a mobile service is paired.
+
+| Command | Output |
+| --- | --- |
+| `.\build.ps1` | Runnable `Flashbox` folder |
+| `.\build.ps1 -Zip` | Folder, portable ZIP and `.build\SHA256.txt` |
+| `.\build.ps1 -Installer` | All of the above and a per-user MSI with a desktop shortcut |
+
+The MSI build uses the checksum-pinned [WiX Toolset 3.14.1 binaries](https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm). Both packages start from a fresh runtime archive. Build only from a reviewed checkout. Everything in `src` is distributed, including any files ignored by Git.
+
+To check a release download in PowerShell, compare the full result of `Get-FileHash .\Flashbox-Setup.msi -Algorithm SHA256` with the matching line of SHA256.txt. The installer is unsigned. A checksum checks file contents and does not identify the publisher.
+
+## Run the checks
+
+Build first. Run tests sequentially from the project root. They share output locations. The media test requires `ffprobe` on PATH and a Playwright Chromium headless shell. Set `FLASHBOX_TEST_BROWSER` to its executable path if needed.
+
+~~~powershell
+$ErrorActionPreference = 'Stop'
+foreach ($suite in 'booth','editor','themes','frame-proof','devices','rollout','pairing','cloud','media','guest') {
+    node "tests/$suite.cjs"
+    if ($LASTEXITCODE) { throw "Failed $suite" }
+}
+node tests/reliability.cjs --fast
+~~~
+
+The device checks can query Windows drivers and printer defaults. Capture tests use simulated input and print proofs. The rollout test installs a copy and a shortcut inside its own test directory. The cloud tests use Miniflare. For timed countdowns, drop `--fast`. Set `FLASHBOX_CYCLES` to change the number of sessions.
+
+Before distributing a build, check initial install, upgrade and uninstall under the target Windows policy. On each hardware configuration, run a supervised full-day test with real print media and phones on cellular data. Test idle resets, disk space, interrupted connections, an offline printer and restarts.
+
+## Mobile delivery
+
+The official installer and ZIP use the Tianlala Serpong service. It has a dedicated Worker and a separate SQLite-backed Durable Object namespace. Other applications' photo libraries and media buckets are outside this service.
+
+1. **Activation.** On the first mobile test or transfer, each Windows profile creates a random upload credential, registers its digest and saves its connection through Electron safeStorage. Existing manual connections take precedence. Disconnect opts out locally.
+2. **Sharing.** The booth packages one session, encrypts it with AES-256-GCM and uploads the ciphertext. The link fragment holds the file ID, key and type. Anyone with that link can download the session. The phone page offers a ZIP and individual files.
+3. **Expiry.** The Worker checks a 15-minute expiry when serving files. A storage alarm schedules cleanup. Local originals, downloaded copies and the booth registration have separate lifetimes.
+
+The release's registration value is recoverable by anyone with the app. It lets new installations enroll. Treat the service as public and monitor usage. It grants no Cloudflare account permissions. Never embed Cloudflare API tokens or private `.boothlink` files in an app.
+
+| Automatic service limit | Allowance |
+| --- | --- |
+| New registrations | 500 per UTC day across the service |
+| Uploads | 12 per minute per registered profile |
+| Daily shared budget | 30,000 units. Each upload uses 4 plus one per started 512 KiB of encrypted data. |
+| Encrypted upload | At most 16 MiB, including 28 bytes of encryption overhead |
+
+Provider limits also apply. Check [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) and [Workers limits](https://developers.cloudflare.com/workers/platform/limits/). The service can reach capacity. Use **Booth Wi-Fi only** on a trusted network for local transfers or offer a new QR from Gallery later.
+
+### Run an independent service
+
+Run `node prepare-mobile.cjs YOUR-SUBDOMAIN` with the workers.dev subdomain label of your own account. This prepares files locally and makes no deployment requests.
+
+- Review `.build/tianlala-serpong-booth-YOUR-SUBDOMAIN`. Create a **new** Worker using the generated metadata, `worker.mjs` as an ES module and `mobile.html` and `phone.txt` as text modules. Use the first-deploy migration only for a new namespace. Preserve the namespace and bindings on updates.
+- Enable the Worker's workers.dev address. Keep `UPLOAD_HASH` and the resulting connection file private. Pair the source build under **Settings → Sharing → Advanced connection → Load .boothlink**. Use **Test QR** with a sample before handling guest photos.
+- For your own automatic distribution, use a separate, random 32-byte base64url registration value. Bind its lowercase SHA-256 hex digest as `EDITION_HASH`. Place the Worker HTTPS origin and the registration value in an ignored `src/activation.json` as the fields `origin` and `edition`. Rebuild and test in a clean profile. The client restricts the host to `tianlala-serpong-booth.<subdomain>.workers.dev`.
+- Keep test output, directory backups, uploads, connection files, environment settings and account credentials outside Git. Review the packaged app before publishing.
+
+## Code map
+
+| Start here | Responsibility |
+| --- | --- |
+| [main](../src/main.cjs) · [preload](../src/preload.cjs) | Windows app, guest restrictions, gallery, printing and installation |
+| [editor](../src/assets/editor.js) · [templates](../src/assets/templates.js) · [stickers](../src/assets/stickers.js) | Photo layout and artwork |
+| [motion](../src/assets/motion.js) · [album](../src/album.cjs) | Recording, recaps, album assembly and checks |
+| [sharing](../src/sharing.cjs) · [Worker](../src/service/worker.mjs) · [phone](../src/service/phone.js) | Pairing, uploads, local sharing, expiry and downloads |
+| [catalog](../src/catalog.cjs) · [preflight](../src/preflight.cjs) · [health](../src/health.cjs) | Device guide, driver status, print queue and disk checks |
+
+The Tianlala mark was redrawn from the supplied reference. The velvet texture and sample photos were generated for this project. See the [font notices](../src/assets/credits.txt), [gifenc license](../src/vendor/gifenc-LICENSE.txt) and [QR generator license](../src/vendor/qrcode-LICENSE.txt). Electron and Chromium notices ship alongside the executable.

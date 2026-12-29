@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" UpgradeCode="23D674F3-A00F-46D6-8045-74E077F9CFE8" Name="Tianlala Flashbox" Manufacturer="Tianlala Serpong" Language="1033" Version="1.4.0">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited"/>
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Flashbox is already installed." Schedule="afterInstallInitialize"/>
+    <MediaTemplate EmbedCab="yes" CompressionLevel="medium"/>
+    <Icon Id="Flashbox.ico" SourceFile="Flashbox.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="Flashbox.ico"/>
+    <Property Id="OLDPORTABLE">
+      <DirectorySearch Id="PreviousBooth" Path="[LocalAppDataFolder]Programs\Flashbox" Depth="0">
+        <FileSearch Id="PreviousExe" Name="Flashbox.exe"/>
+      </DirectorySearch>
+    </Property>
+    <Condition Message="An earlier copy of Flashbox is in Programs\Flashbox. Back up your app folder and move it and its desktop shortcut before installing.">Installed OR WIX_UPGRADE_DETECTED OR NOT OLDPORTABLE</Condition>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="DesktopFolder"/>
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsDirectory" Name="Programs">
+          <Directory Id="INSTALLFOLDER" Name="Flashbox">
+            <Component Id="Application" Guid="82E683A0-E59E-41F0-945C-1E530DB9FB91">
+              <RegistryValue Root="HKCU" Key="Software\Tianlala\Flashbox" Name="Application" Value="[ProductVersion]" Type="string" KeyPath="yes"/>
+              <Shortcut Id="DesktopIcon" Directory="DesktopFolder" Name="Flashbox" Target="[#FlashboxExe]" WorkingDirectory="INSTALLFOLDER" Icon="Flashbox.ico" Advertise="no"/>
+              <RemoveFolder Id="RemoveFlashbox" On="uninstall"/>
+              <RemoveFolder Id="RemoveEmptyPrograms" Directory="ProgramsDirectory" On="uninstall"/>
+            </Component>
+            <Directory Id="LocalesDirectory" Name="locales">
+              <Component Id="Locales" Guid="B6F13048-BBC8-4C47-B66E-BF96B38108FE">
+                <RegistryValue Root="HKCU" Key="Software\Tianlala\Flashbox" Name="Locales" Value="[ProductVersion]" Type="string" KeyPath="yes"/>
+                <RemoveFolder Id="RemoveLocales" On="uninstall"/>
+              </Component>
+            </Directory>
+            <Directory Id="ResourcesDirectory" Name="resources">
+              <Component Id="Resources" Guid="945B569D-B720-4053-8624-15E65A7940E8">
+                <RegistryValue Root="HKCU" Key="Software\Tianlala\Flashbox" Name="Resources" Value="[ProductVersion]" Type="string" KeyPath="yes"/>
+                <RemoveFolder Id="RemoveResources" On="uninstall"/>
+              </Component>
+            </Directory>
+          </Directory>
+        </Directory>
+      </Directory>
+    </Directory>
+    <Feature Id="Flashbox" Title="Flashbox" Level="1">
+      <ComponentRef Id="Application"/>
+      <ComponentRef Id="Locales"/>
+      <ComponentRef Id="Resources"/>
+    </Feature>
+  </Product>
+</Wix>

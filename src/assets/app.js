@@ -1,0 +1,534 @@
+'use strict'
+let layout='strip', page='home', fullscreen=false, photos=[], sessionDate, edit, filter='Original', saved='', retaking=-1
+let liveStream, sampleRun=false, busy=false, runId=0, audio, galleryOffset=0
+let cameraRetry, cameraWatch, lastActive=Date.now(), submitted=false
+const pages=all('.page')
+function navigate(target) {
+  lastActive=Date.now()
+  $('idleNotice').hidden=true
+  page=target
+  pages.forEach(el=>el.hidden=el.id!==page)
+  $('homeTools').hidden=guest||target!=='home'
+  $('fullBtn').hidden=guest
+  $('demoLabel').hidden=!(target==='home'?config.sampleMode:sampleRun) || !['home','capture','review','motion'].includes(target)
+  if(target!=='home') {
+    $('backdrop').hidden=true
+    document.body.classList.remove('poster-mode','custom-home','velvet-mode')
+  }
+  window.scrollTo(0,0)
+}
+async function setFull(on) {
+  fullscreen=await call('full',on)
+  label($('fullBtn'),fullscreen?'exit':'full')
+  const title=fullscreen?'Exit full screen':'Full screen'
+  $('fullBtn').title=title+' (F11)';$('fullBtn').setAttribute('aria-label',title)
+}
+$('fullBtn').onclick=()=>setFull(!fullscreen)
+function choose(kind,c=config) {
+  layout=kind
+  for (const el of all('[data-layout]'))el.setAttribute('aria-pressed',String(el.dataset.layout===layout))
+  const n=geometry(c,layout).count
+  if(isMotion())label($('shotStat'),layout==='gif'?'gif':'movie',clipLabel(c))
+  else label($('shotStat'),'camera',n+' photo'+(n===1?'':'s'))
+  label($('timeStat'),'timer',c.delay+'s timer')
+}
+all('[data-layout]').forEach(el=>el.onclick=()=>choose(el.dataset.layout))
+// Use small copies of the bundled sample shots. The format picker never loads guest media.
+let formatImages
+function formatPreviews(count){
+  if(!formatImages)formatImages=demoShots.map(shot=>{
+    const tile=makeCanvas(320,210)
+    crop(tile.getContext('2d'),shot,0,0,320,210)
+    return tile.toDataURL('image/jpeg',.93)
+  })
+  for(const el of all('[data-layout]')){
+    const kind=el.dataset.layout
+    if(el.querySelector('.format-art')&&(kind!=='strip'||el.dataset.count===String(count)))continue
+    el.querySelector('.format-art')?.remove()
+    const art=document.createElement('span')
+    art.className='format-art'
+    art.setAttribute('aria-hidden','true')
+    const sets={strip:[0,1,2,3].slice(0,count),grid:[3,2,1,5],single:[0],gif:[0,2,1],video:[2]}
+    for(const i of sets[kind]){
+      const tile=new Image(320,210)
+      tile.alt=''
+      tile.src=formatImages[i]
+      art.append(tile)
+    }
+    if(kind==='gif'||kind==='video')art.append(icon(kind==='gif'?'gif':'play'))
+    el.dataset.count=String(count)
+    el.prepend(art)
+  }
+}
+function paintHome(c,skipPoster=false) {
+  const poster=c.artMode==='poster'&&!skipPoster
+  const velvet=c.artMode==='velvet'&&!skipPoster
+  const plain=c.artMode==='plain'||skipPoster&&c.artMode!=='velvet'
+  document.body.classList.toggle('poster-mode',poster||velvet)
+  document.body.classList.toggle('velvet-mode',velvet)
+  document.body.classList.add('custom-home')
+  const style=document.body.style
+  const skin=c.skin==='match'?(c.artMode==='velvet'?'velvet':'studio'):c.skin
+  const signature=skin!=='studio'
+  document.body.classList.toggle('signature',signature)
+  document.body.dataset.skin=skin
+  style.setProperty('--action',c.startColor)
+  style.setProperty('--on-action',contrast(c.startColor))
+  style.setProperty('--title-length',Math.min(1,16/Math.max(1,c.greeting.length+c.highlight.length)))
+  if(signature&&demoShots.length)formatPreviews(c.stripCount)
+  style.setProperty('--home-bg',c.paperColor)
+  style.setProperty('--home-ink',c.textColor)
+  style.setProperty('--home-accent',c.accent)
+  style.setProperty('--home-button',contrast(c.accent))
+  $('backdrop').hidden=!velvet&&(!c.background || skipPoster)
+  $('backdrop').style.backgroundImage=c.background?'url("'+c.background.src+'")':velvet?'linear-gradient(#42070826,#42070826),url(velvet.png)':'none'
+  $('backdrop').style.backgroundSize=c.bgFit
+  const wordmark=document.querySelector('.wordmark')
+  wordmark.lastChild.textContent=c.brand
+  $('mastLogo').hidden=!signature||(!c.startLogo&&c.brand!=='TIANLALA')
+  $('mastLogo').src=c.startLogo?.src||'tianlala.svg'
+  $('mastLogo').alt=c.brand+' Photobooth'
+  wordmark.hidden=!c.brand||!$('mastLogo').hidden
+  $('firstLine').textContent=c.greeting
+  $('lastLine').textContent=c.highlight
+  $('lastLine').parentElement.hidden=!c.highlight
+  document.querySelector('h1 br').hidden=!c.greeting||!c.highlight
+  document.querySelector('h1').hidden=!c.greeting&&!c.highlight
+  const longest=Math.max(c.greeting.length,c.highlight.length,8)
+  document.querySelector('h1').style.setProperty('--title-scale',String(8/longest))
+  $('eventTag').hidden=!c.eventName;$('eventTag').textContent=c.eventName
+  $('sampleTitle').textContent=c.eventName||c.brand
+  $('sampleTitle').style.fontSize=Math.min(3.22,40/Math.max(1,$('sampleTitle').textContent.length))+'cqw'
+  $('start').replaceChildren(skipPoster?'Open camera':c.cta,icon('arrow'))
+  $('velvet').hidden=!velvet
+  $('startMark').hidden=!c.startLogo&&c.brand!=='TIANLALA'
+  $('startMark').src=c.startLogo?.src||'tianlala.svg'
+  $('startMark').alt=c.brand+' Photobooth'
+  $('customMark').hidden=!$('startMark').hidden
+  $('customMark').textContent=c.brand
+  $('enter').textContent=c.cta
+  $('velvet').style.setProperty('--logo-width',c.markSize+'vw')
+  $('enter').style.backgroundColor=c.startColor
+  $('enter').style.color=contrast(c.startColor)
+  document.querySelector('.welcome').hidden=poster||velvet
+  document.querySelector('.welcome').classList.toggle('simple',plain)
+  $('poster').hidden=!poster
+  $('layouts').hidden=!!c.fixed;document.querySelector('.lead').hidden=!!c.fixed
+  choose(c.fixed||layout,c)
+}
+function goHome() {
+  stopCamera()
+  releaseEditor()
+  clearPlayback()
+  clearTransfer()
+  call('resetMedia')
+  if(isMotion())layout='strip'
+  photos=[];edit=null;retaking=-1;saved='';busy=false
+  $('retakes').replaceChildren();$('filters').replaceChildren()
+  $('savedImage').removeAttribute('src')
+  for (const id of ['result','sheet','paper']) $(id).getContext('2d').clearRect(0,0,$(id).width,$(id).height)
+  navigate('home')
+  paintHome(config)
+}
+$('poster').onclick=$('enter').onclick=()=>{lastActive=Date.now();config.fixed?start():paintHome(config,true)}
+$('start').onclick=start
+function start() {
+  submitted=false
+  photos=[];edit=copyConfig(config);filter='Original';saved='';sessionDate=new Date()
+  sampleRun=config.sampleMode
+  capture(-1)
+}
+function stopCamera() {
+  cancelRecording()
+  clearTimeout(cameraRetry);clearInterval(cameraWatch)
+  runId++;busy=false
+  liveStream?.getTracks().forEach(t=>t.stop())
+  liveStream=null
+  $('video').srcObject=null
+  $('countdown').hidden=true
+}
+async function openCamera(id,recordAudio=false,preferredHeight=config.cameraHeight) {
+  let expired=false, timer
+  const height=[480,720,1080,2160].includes(preferredHeight)?preferredHeight:1080
+  const width=height===480?640:height*16/9
+  const request=navigator.mediaDevices.getUserMedia({video:{...(id?{deviceId:{exact:id}}:{}),width:{ideal:width},height:{ideal:height},frameRate:{ideal:30}},audio:recordAudio})
+  request.then(stream=>{if(expired)stream.getTracks().forEach(t=>t.stop())},()=>{})
+  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{expired=true;reject(Error('Camera setup timed out'))},12000)})
+  try{return await Promise.race([request,timeout])}
+  finally{clearTimeout(timer)}
+}
+function cameraMessage(err) {
+  if(layout==='video'&&edit.microphone)return 'Check the camera, default microphone and Windows permissions. The operator can also disable audio in Sharing.'
+  if(err.name==='NotAllowedError')return 'Enable camera access for desktop apps in Windows privacy settings.'
+  if(['NotFoundError','OverconstrainedError'].includes(err.name))return 'Plug in a camera or choose another camera in Settings → Devices.'
+  return 'Close other camera apps and make sure the webcam is connected, then try again.'
+}
+function cameraFailed(err) {
+  stopCamera()
+  call('report','Camera disconnected or unavailable: '+err.name)
+  $('shutter').disabled=true
+  $('failure').hidden=false;$('cameraError').textContent=cameraMessage(err)
+  $('trySample').hidden=guest||retaking!==-1
+  $('cameraStatus').hidden=true
+  $('viewfinder').classList.add('error')
+  captureButtons()
+  if(guest&&err.name!=='NotAllowedError')cameraRetry=setTimeout(()=>capture(retaking,true),12000)
+}
+navigator.mediaDevices?.addEventListener('devicechange',()=>{
+  if(page==='capture'&&!$('failure').hidden&&!sampleRun) {
+    clearTimeout(cameraRetry)
+    cameraRetry=setTimeout(()=>capture(retaking,true),800)
+  }
+})
+function captureButtons(n=0) {
+  const {count,rects}=geometry(edit,layout)
+  const [, ,fw,fh]=rects[retaking>=0?retaking:n]
+  $('viewfinder').style.setProperty('--ratio',String(isMotion()?16/9:fw/fh))
+  $('mirror').disabled=busy||sampleRun||!liveStream
+  $('mirror').setAttribute('aria-pressed',String(edit.flip))
+  $('captureBack').disabled=busy
+  $('cancelRun').hidden=!busy;$('shutter').hidden=busy
+  const msg=retaking>=0?'Retake photo '+(retaking+1):busy?'Photo '+(n+1)+' of '+count:'Get ready'
+  $('captureTitle').textContent=msg
+  label($('shutter'),'camera',retaking>=0?'Retake photo':count===1?'Take photo':'Take '+count+' photos')
+  const dots=[]
+  for(let i=0;i<count;i++) {
+    const dot=document.createElement('i')
+    if (retaking>=0?retaking!==i:i<n)dot.className='taken'
+    else if(i===(retaking>=0?retaking:n))dot.className='current'
+    dots.push(dot)
+  }
+  $('progress').replaceChildren(...dots)
+  $('video').style.transform=edit.flip?'scaleX(-1)':'none'
+  if(isMotion()){
+    $('captureTitle').textContent=busy?'Get ready':clipLabel(edit)
+    $('progress').textContent=layout==='video'&&edit.microphone&&!sampleRun?'Mic on':'Silent'
+    label($('shutter'),layout==='gif'?'gif':'movie',layout==='gif'?'Record GIF':'Record video')
+  }
+}
+function showSample(n) {
+  const canvas=$('demo')
+  if(canvas.dataset.frame===String(n))return
+  canvas.dataset.frame=n
+  canvas.width=612;canvas.height=402
+  canvas.getContext('2d').drawImage(demoShots[n%6],0,0)
+}
+async function capture(index,reconnect=false) {
+  stopCamera()
+  retaking=index
+  const ticket=runId
+  if(!reconnect)navigate('capture')
+  $('shutter').disabled=true
+  $('viewfinder').classList.remove('error')
+  $('failure').hidden=true
+  $('video').hidden=sampleRun;$('demo').hidden=!sampleRun
+  $('cameraStatus').hidden=sampleRun
+  captureButtons()
+  if(sampleRun)showSample(Math.max(0,index))
+  else {
+    try {
+      const stream=await openCamera(config.devices,layout==='video'&&edit.microphone)
+      if(ticket!==runId) {stream.getTracks().forEach(t=>t.stop());return}
+      liveStream=stream
+      for(const track of stream.getTracks())track.onended=()=>{if(ticket===runId)cameraFailed(new Error())}
+      $('video').srcObject=stream
+      const v=$('video')
+      let lastFrame=-1, stalled=0
+      cameraWatch=setInterval(()=>{
+        if(ticket!==runId)return
+        if(v.currentTime===lastFrame||v.readyState<2||stream.getVideoTracks()[0].muted)stalled++
+        else stalled=0
+        lastFrame=v.currentTime
+        if(stalled>=7)cameraFailed(Error('No video frames'))
+      },1000)
+      await v.play()
+      if(ticket!==runId)return
+      $('cameraStatus').hidden=true
+      captureButtons()
+    } catch(e){if(ticket===runId)cameraFailed(e);return}
+  }
+  $('shutter').disabled=false
+  $('shutter').focus({preventScroll:true})
+}
+$('mirror').onclick=()=>{edit.flip=!edit.flip;captureButtons()}
+$('retry').onclick=()=>capture(retaking)
+$('trySample').onclick=()=>{sampleRun=true;capture(-1)}
+$('captureBack').onclick=()=>{stopCamera();if(retaking>=0)review();else goHome()}
+$('cancelRun').onclick=()=>capture(retaking)
+function tone(frequency) {
+  if(!config.sounds)return
+  try {
+    if(!audio)audio=new AudioContext()
+    if(audio.state==='suspended')audio.resume()
+    const oscillator=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime
+    oscillator.frequency.value=frequency
+    gain.gain.setValueAtTime(.09,now);gain.gain.exponentialRampToValueAtTime(.0001,now+.13)
+    oscillator.connect(gain).connect(audio.destination);oscillator.start();oscillator.stop(now+.14)
+  }catch{}
+}
+function take(n) {
+  if(sampleRun)return demoShots[n]
+  const video=$('video')
+  if(!video.videoWidth||video.readyState<2||!liveStream?.active||liveStream.getVideoTracks()[0].muted)throw Error('Missing frame')
+  const canvas=makeCanvas(video.videoWidth,video.videoHeight)
+  const g=canvas.getContext('2d')
+  if(edit.flip){g.translate(canvas.width,0);g.scale(-1,1)}
+  g.drawImage(video,0,0)
+  return canvas
+}
+$('shutter').onclick=async()=>{
+  if(busy||$('shutter').disabled)return
+  const ticket=runId
+  busy=true
+  $('cancelRun').hidden=false
+  if(isMotion())return recordClip(ticket)
+  const sequence=retaking>=0?[retaking]:geometry(edit,layout).rects.map((_,i)=>i)
+  const batch=photos.slice()
+  for (const n of sequence) {
+    captureButtons(n)
+    if(sampleRun)showSample(n)
+    const frameStart=$('video').currentTime
+    for(let left=config.delay;left>0;left--) {
+      $('countdown').hidden=false;$('countdown').textContent=left
+      tone(640)
+      await wait(1000)
+      if(ticket!==runId)return
+    }
+    $('countdown').hidden=true
+    try {
+      if(!sampleRun&&$('video').currentTime===frameStart)throw Error('Camera stopped')
+      batch[n]=take(n)
+    } catch(e){cameraFailed(e);return}
+    tone(1060)
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      $('flash').animate([{opacity:.86},{opacity:0}],{duration:310})
+    await wait(500)
+    if(ticket!==runId)return
+  }
+  photos=batch;saved=''
+  stopCamera()
+  review()
+}
+function refreshReview() {
+  compose($('result'),photos,layout,edit,filter,sessionDate)
+  const canEdit=!guest||config.allowEdit
+  $('personalize').hidden=!canEdit
+  $('quickFrame').hidden=!canEdit
+  $('reviewColors').parentElement.hidden=!canEdit
+  $('changeFrame').value=edit.frame
+  $('changeDecor').value=edit.decoration
+  $('print').hidden=!config.allowPrint||(guest&&submitted)
+  sharingButtons('sharePhoto','save')
+  $('saveInfo').textContent=saved?'Saved to the gallery.':config.allowPrint?'Printing also saves a copy.':'Photos are saved on this PC.'
+  label($('save'),saved?'check':'save',saved?'Finish':'Save & finish')
+  $('discard').hidden=!!saved
+  for(const b of $('filters').children)b.setAttribute('aria-pressed',String(b.dataset.filter===filter))
+}
+function modified(){saved='';refreshReview()}
+function colors() {swatches($('reviewColors'),edit,modified)}
+$('changeFrame').onchange=e=>{applyTheme(edit,Number(e.target.value));colors();modified()}
+$('changeDecor').onchange=e=>{edit.decoration=e.target.value;modified()}
+function review() {
+  navigate('review')
+  $('filters').replaceChildren()
+  for(const key in looks) {
+    const btn=button(key,()=>{filter=key;modified()})
+    btn.dataset.filter=key
+    const thumb=makeCanvas(140,102)
+    crop(thumb.getContext('2d'),photos[0],0,0,140,102)
+    const look=previewImage(thumb)
+    look.style.filter=looks[key]
+    btn.prepend(look);$('filters').append(btn)
+  }
+  $('retakes').replaceChildren(...photos.map((photo,i)=>{
+    const b=button('',()=>capture(i))
+    const thumb=makeCanvas(180,110);crop(thumb.getContext('2d'),photo,0,0,180,110)
+    b.setAttribute('aria-label','Retake photo '+(i+1))
+    b.append(previewImage(thumb),icon('again'));return b
+  }))
+  colors();refreshReview()
+}
+$('discard').onclick=()=>$('confirm').showModal()
+$('discardYes').onclick=()=>{$('confirm').close();goHome()}
+async function saveCopy() {
+  if(saved)return
+  const uri=$('result').toDataURL('image/jpeg',.97)
+  const album=config.shareMode==='off'?null:{stills:photos.map(shotJPEG)}
+  saved=await call('save',{uri,album})
+  refreshReview()
+}
+$('save').onclick=async()=>{
+  $('review').inert=true
+  try {await saveCopy();goHome();toast('Saved to gallery')}
+  catch(e){showError(e)}
+  finally{$('review').inert=false}
+}
+let printing=false, testPrinting=false, openingPrint=false
+function isBoothPrinter(name) {
+  return !/PDF|XPS|OneNote|Fax|Generic \/ Text Only/i.test(name)
+}
+async function printPreview(input,test=false) {
+  if(printing||openingPrint||$('printer').open)return
+  openingPrint=true
+  const from=page
+  try {
+  testPrinting=test
+  makeSheet(input)
+  const choices=await call('printers').catch(()=>[])
+  if(page!==from||test&&!$('settings').open)return
+  const printers=choices.filter(isBoothPrinter)
+  const preferred=test?draft.pickPrinter:config.pickPrinter
+  const auto=preferred==='auto'?printers.find(p=>/SELPHY CP1000/i.test(p)):preferred
+  if(guest&&!printers.includes(auto)){
+    toast('Printing is unavailable. Save your photos and ask the operator for a reprint.')
+    return
+  }
+  fillSelect($('destination'),[['','Windows print dialog'],...printers.map(p=>[p,p])])
+  $('destination').value=printers.includes(auto)?auto:''
+  $('copies').value='1'
+  $('printTitle').textContent=test?'Test print':'Print preview'
+  $('paperHint').textContent=(input.width<input.height?'Two matching strips. ':'One landscape photo. ')+'Use 4 × 6 inch paper in portrait orientation.'
+  $('printInfo').textContent=page==='review'&&!saved?'Printing saves this photo first.':''
+  $('destination').onchange()
+  $('destination').parentElement.hidden=guest
+  $('printer').showModal()
+  } finally {openingPrint=false}
+}
+$('destination').onchange=()=>{
+  const direct=!!$('destination').value
+  $('quantity').hidden=guest||!direct
+  label($('sendPrint'),'print',direct?'Print':'Open print dialog')
+}
+$('print').onclick=()=>printPreview($('result'))
+$('reprint').onclick=()=>printPreview($('savedImage'))
+$('printer').oncancel=e=>{if(printing)e.preventDefault()}
+$('sendPrint').onclick=async()=>{
+  if(printing)return
+  printing=true
+  const controls=all('#printer button,#printer select')
+  controls.forEach(el=>el.disabled=true)
+  try {
+    if(page==='review'&&!testPrinting)await saveCopy()
+    const printer=$('destination').value
+    $('printInfo').textContent='Preparing print…'
+    const ok=await call('print',{printer,copies:printer?Number($('copies').value):1})
+    $('printer').close()
+    if(ok&&page==='review'&&guest){submitted=true;if(config.shareMode==='off')goHome();else refreshReview()}
+    toast(ok?'Sent to printer':'Print canceled')
+  } catch(error){$('printInfo').textContent=(saved?'Photo saved. ':'')+error.message.replace(/^.*?Error: /,'')}
+  finally{controls.forEach(el=>el.disabled=false);printing=false;lastActive=Date.now()}
+}
+function dateLabel(name) {
+  const d=name.slice(9,17),t=name.slice(18,24)
+  return new Date(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6)+'T'+t.slice(0,2)+':'+t.slice(2,4)+':'+t.slice(4))
+    .toLocaleString([],{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})
+}
+let galleryTicket=0
+async function gallery(start=0) {
+  clearPlayback()
+  clearTransfer()
+  const ticket=++galleryTicket
+  navigate('gallery')
+  $('galleryGrid').replaceChildren()
+  const {names,total}=await call('list',start)
+  if(ticket!==galleryTicket||page!=='gallery')return
+  $('empty').hidden=total>0;galleryOffset=start
+  $('pageInfo').textContent=(start+1)+'–'+(start+names.length)+' of '+total
+  $('pageInfo').parentElement.hidden=total===0
+  $('previous').disabled=start<=0;$('next').disabled=start+names.length>=total
+  for(const name of names) {
+    if(ticket!==galleryTicket||page!=='gallery')return
+    const img=new Image()
+    img.alt=''
+    const ext=name.split('.').pop()
+    const b=button((ext==='jpg'?'':ext.toUpperCase()+' · ')+dateLabel(name),async()=>{
+      const original=await call('open',name)
+      if(page!=='gallery'||ticket!==galleryTicket)return
+      detailName=name
+      $('photoDate').textContent=dateLabel(name)
+      if(ext==='jpg'){
+        $('savedImage').hidden=false
+        $('savedImage').src=original
+        await $('savedImage').decode()
+        if(page!=='gallery'||ticket!==galleryTicket)return
+      }else playback('savedImage','savedVideo',original,ext)
+      $('shareDetail').hidden=config.shareMode==='off'
+      $('reprint').hidden=!config.allowPrint||ext!=='jpg'
+      navigate('detail')
+    })
+    b.prepend(img);$('galleryGrid').append(b)
+    try{img.src=await call('thumb',name)}catch{if(ext==='jpg'){b.disabled=true;b.textContent='Unavailable'}else img.remove()}
+  }
+}
+$('galleryBtn').onclick=()=>gallery()
+$('previous').onclick=()=>gallery(galleryOffset-24)
+$('next').onclick=()=>gallery(galleryOffset+24)
+$('toGallery').onclick=()=>gallery(galleryOffset)
+$('galleryBack').onclick=goHome
+$('folder').onclick=()=>call('folder')
+$('firstSession').onclick=start
+window.addEventListener('keydown',e=>{
+  if (e.repeat||printing||document.querySelector('dialog[open]'))return
+  if(previewing){if(e.key==='Escape')$('endPreview').click();return}
+  if(e.ctrlKey&&e.shiftKey&&e.code==='KeyG'&&guest) {
+    guest=false;config.guest=false;call('guest',false);storeConfig(config);setFull(false);navigate(page)
+    if(page==='home')paintHome(config)
+    if(page==='review')refreshReview()
+    toast('Guest mode off');return
+  }
+  if(e.ctrlKey&&e.code==='Comma'&&page==='home'&&!guest){settings();return}
+  if(e.key==='F11'&&!guest){e.preventDefault();setFull(!fullscreen);return}
+  if(e.key==='Escape') {
+    if(page==='capture')$(busy?'cancelRun':'captureBack').click()
+    else if(page==='detail')$('toGallery').click()
+    else if(page==='gallery')goHome()
+    else if(page==='home'&&['poster','velvet'].includes(config.artMode)&&$('poster').hidden&&$('velvet').hidden)goHome()
+    else if(fullscreen&&!guest)setFull(false)
+  }
+  if(e.code==='Space'&&!['BUTTON','INPUT','SELECT'].includes(e.target.tagName)){
+    if(page==='home'||page==='capture')e.preventDefault()
+    if(page==='home')$(!$('velvet').hidden?'enter':$('poster').hidden?'start':'poster').click()
+    else if(page==='capture'&&!busy)$('shutter').click()
+  }
+})
+async function init() {
+  $('app').inert=true
+  try {
+    const info=await call('init')
+    $('loginRow').hidden=!info.installed
+    loginEnabled=info.login
+    $('install').hidden=$('installInfo').hidden=info.installed
+    $('folderPath').textContent=info.library
+    fullscreen=info.fullscreen
+    await Promise.all([sheetImage.decode(),document.fonts.load('700 54px Marker'),document.fonts.load('700 50px Display'),document.fonts.ready])
+    demoShots=Array.from({length:6},(_,i)=>sample(i))
+    await loadConfig()
+    guest=config.guest
+    await call('guest',guest)
+    if(guest)await setFull(true)
+  } catch(e){showError(e)}
+  finally {goHome();$('app').inert=false}
+}
+for (const event of ['pointerdown','keydown','input','wheel'])window.addEventListener(event,()=>{
+  lastActive=Date.now();$('idleNotice').hidden=true
+},true)
+function idleCheck() {
+  const welcome=page==='home'&&(document.querySelector('.welcome').hidden||!['poster','velvet'].includes(config.artMode))
+  if(!guest||busy||printing||$('review').inert||$('motion').inert||welcome){
+    lastActive=Date.now();return
+  }
+  const left=config.idleSeconds-Math.floor((Date.now()-lastActive)/1000)
+  if(left<=0){
+    all('dialog[open]').forEach(d=>d.close())
+    goHome()
+    return
+  }
+  if(left<=15){
+    const front=all('dialog[open]').at(-1)||$('app')
+    if($('idleNotice').parentElement!==front) front.append($('idleNotice'))
+    $('idleNotice').hidden=false
+    $('idleNotice').textContent='Reset in '+left+'s · Tap to keep going'
+  }
+}
+setInterval(idleCheck,1000)
+init()

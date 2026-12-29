@@ -1,0 +1,393 @@
+'use strict'
+const {app, BrowserWindow, Menu, ipcMain, session, shell, nativeImage, screen, dialog} = require('electron')
+const fs = require('node:fs/promises')
+const path = require('node:path')
+const {randomUUID} = require('node:crypto')
+const {pathToFileURL} = require('node:url')
+const {powerSaveBlocker,safeStorage}=require('electron')
+const {Downloads}=require('./sharing.cjs')
+const {GIFEncoder,quantize,applyPalette}=require('./vendor/gifenc.cjs')
+const {log,logFile,within,queryPrinters,inspectPrinter,freeSpace}=require('./health.cjs')
+const catalog=require('./catalog.cjs')
+const {preflight}=require('./preflight.cjs')
+const albums=require('./album.cjs')
+const testing = process.argv.includes('--self-test')
+const testDir = path.resolve('tests/results')
+if (testing) {
+  app.setPath('userData', path.join(testDir, 'profile'))
+  app.commandLine.appendSwitch('use-fake-device-for-media-stream')
+}
+app.setAppUserModelId('Flashbox.PhotoBooth')
+const library = path.join(testing ? testDir : app.getPath('pictures'), 'Flashbox')
+const installedPath=path.join(testing?testDir:process.env.LOCALAPPDATA,'Programs','Flashbox')
+const installed=path.relative(path.dirname(process.execPath),installedPath)===''
+const index = path.join(__dirname, 'assets', 'index.html')
+const filePattern = /^Flashbox-\d{8}-\d{6}-[a-f0-9]{8}\.(jpg|gif|mp4|webm)$/
+const testCard='QR-check.jpg'
+const downloads=new Downloads({root:app.getPath('userData'),testing,safeStorage,
+  activation:require('node:fs').existsSync(path.join(__dirname,'activation.json'))?require('./activation.json'):null,
+  readFile:name=>name===testCard?fs.readFile(path.join(__dirname,'assets','qr-check.jpg')):name.endsWith('.zip')?readBundle(name.slice(0,-4)):readMedia(name)})
+const currentFiles=new Set()
+let mediaSession=0, encoding=false
+function resetMedia(){
+  mediaSession++
+  downloads.cancel()
+  currentFiles.clear()
+}
+const links = new Map([
+  ['cameraSettings','ms-settings:privacy-webcam'],['printerSettings','ms-settings:printers'],
+  ['updates','ms-settings:windowsupdate-optionalupdates'],
+  ['canonDriver','https://asia.canon/en/support/0100770207?model=SELPHY+CP1000']
+])
+let win, keepAwake, guestMode=false, uncertainJob=false
+if (!testing && !app.requestSingleInstanceLock()) app.exit(0)
+app.on('second-instance',()=>{if(win&&!win.isDestroyed()){win.restore();win.show();win.focus()}})
+function guestSession(on) {
+  guestMode=!!on
+  if(testing)return
+  if(guestMode&&keepAwake===undefined)keepAwake=powerSaveBlocker.start('prevent-display-sleep')
+  if(!guestMode&&keepAwake!==undefined){powerSaveBlocker.stop(keepAwake);keepAwake=undefined}
+}
+
+async function readMedia(name, poster=false) {
+  if (typeof name !== 'string' || !filePattern.test(name)) throw Error('Invalid file.')
+  const dest = poster?path.join(library,'.previews',name+'.jpg'):path.join(library,name)
+  const stat = await fs.lstat(dest)
+  if (!stat.isFile() || stat.size > 32*1024*1024) throw Error('Cannot read this file.')
+  return fs.readFile(dest)
+}
+async function getPhoto(name,thumbnail) {
+  const motion=!name.endsWith('.jpg')
+  if(motion&&!thumbnail)return readMedia(name)
+  const image=await readMedia(name,motion)
+  if (!thumbnail) return 'data:image/jpeg;base64,' + image.toString('base64')
+  const photo = nativeImage.createFromBuffer(image)
+  if (photo.isEmpty()) throw Error('Unreadable image.')
+  const small = photo.resize(photo.getSize().width === 600 ? {height:440} : {width:450})
+  return 'data:image/jpeg;base64,' + small.toJPEG(87).toString('base64')
+}
+function bundlePath(name){
+  if(typeof name!=='string'||!filePattern.test(name))throw Error('Invalid session.')
+  return path.join(library,'.albums',name+'.zip')
+}
+function checkSession(name){
+  if(guestMode&&!currentFiles.has(name))throw Error('This file is no longer in the current session.')
+}
+async function readBundle(name){
+  const file=bundlePath(name)
+  const stat=await fs.lstat(file)
+  if(!stat.isFile()||stat.size>16*1024*1024)throw Error('Invalid album file.')
+  return fs.readFile(file)
+}
+async function saveBundle(name,bytes){
+  const file=bundlePath(name)
+  const tmp=file+'.'+randomUUID()+'.tmp'
+  await fs.mkdir(path.dirname(file),{recursive:true})
+  try{
+    await fs.writeFile(tmp,bytes,{flag:'wx',flush:true})
+    await fs.rename(tmp,file)
+  }finally{await fs.rm(tmp,{force:true}).catch(()=>{})}
+}
+async function bundleInfo(name){
+  checkSession(name)
+  const generation=mediaSession
+  const buf=await readBundle(name).catch(e=>{if(e.code!=='ENOENT')throw e})
+  if(generation!==mediaSession)throw Error('Session ended')
+  if(!buf)return null
+  const items=albums.unpack(buf)
+  return {stills:items['Loop.gif']?null:Object.keys(items).filter(k=>k.startsWith('Photo-')).map(k=>'data:image/jpeg;base64,'+items[k].toString('base64'))}
+}
+async function addRecap({name,clips}){
+  checkSession(name)
+  const generation=mediaSession
+  const items=albums.unpack(await readBundle(name))
+  if(generation!==mediaSession)throw Error('Session ended')
+  if(!items['Loop.gif'])await saveBundle(name,albums.pack({...items,...albums.clips(clips)}))
+}
+async function savePhoto(input) {
+  const uri=typeof input==='string'?input:input.uri
+  if (typeof uri !== 'string' || !uri.startsWith('data:image/jpeg;base64,') || uri.length > 16e6)
+    throw Error('Expected a JPEG photograph.')
+  const bytes = Buffer.from(uri.slice(23),'base64')
+  const {width:w,height:h} = nativeImage.createFromBuffer(bytes).getSize()
+  if (bytes[0] !== 255 || bytes[1] !== 216 || !(w === 600 && h === 1800 || w === 1800 && h === 1200))
+    throw Error('The photo size is invalid.')
+  return saveMedia(bytes,'jpg',null,input.album)
+}
+async function encodeGif(frames){
+  if(encoding||!Array.isArray(frames)||frames.length!==30)throw Error('Try recording a new GIF.')
+  const sessionId=mediaSession
+  encoding=true
+  try{
+    const gif=GIFEncoder()
+    for(const frame of frames){
+      if(sessionId!==mediaSession)throw Error('Canceled.')
+      if(!(frame instanceof Uint8ClampedArray)||frame.length!==480*270*4)throw Error('Invalid GIF frame.')
+      const palette=quantize(frame,192,{format:'rgb444'})
+      if(palette.length===1)palette.push(palette[0])
+      gif.writeFrame(applyPalette(frame,palette,'rgb444'),480,270,{palette,delay:100,repeat:0})
+      await new Promise(resolve=>setImmediate(resolve))
+    }
+    gif.finish()
+    return gif.bytes()
+  }finally{encoding=false}
+}
+async function saveClip({ext,bytes,poster,album}){
+  if(!(bytes instanceof Uint8Array)||bytes.length<30||bytes.length>32*1024*1024)throw Error('Recording empty or too large.')
+  const data=Buffer.from(bytes.buffer,bytes.byteOffset,bytes.byteLength)
+  if(!(ext==='gif'&&data.toString('ascii',0,6)==='GIF89a'||
+      ext==='mp4'&&data.toString('ascii',4,8)==='ftyp'||
+      ext==='webm'&&data.readUInt32BE()===0x1a45dfa3))throw Error('Unrecognized recording format.')
+  if(typeof poster!=='string'||!poster.startsWith('data:image/jpeg;base64,')||poster.length>1e6)throw Error('Missing preview.')
+  const thumb=Buffer.from(poster.slice(23),'base64')
+  if(nativeImage.createFromBuffer(thumb).getSize().width!==480)throw Error('Invalid preview.')
+  return saveMedia(data,ext,thumb,album)
+}
+async function saveMedia(bytes,ext,thumb,album) {
+  const sessionId=mediaSession
+  const date = new Date()
+  const stamp = new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,19).replace(/[-:]/g,'').replace('T','-')
+  const name = 'Flashbox-' + stamp + '-' + randomUUID().slice(0,8) + '.' + ext
+  await fs.mkdir(library,{recursive:true})
+  if(await freeSpace(library)<64*1024*1024)throw Error('Less than 64 MB is free. Ask the operator to make space and retry saving.')
+  const dest = path.join(library, name)
+  const preview=path.join(library,'.previews',name+'.jpg')
+  let wrotePreview=false
+  try {
+    await fs.writeFile(dest + '.tmp',bytes,{flag:'wx',flush:true})
+    if(thumb){
+      await fs.mkdir(path.dirname(preview),{recursive:true})
+      await fs.writeFile(preview,thumb,{flag:'wx',flush:true})
+      wrotePreview=true
+    }
+    if(album){
+      try{await saveBundle(name,albums.build(bytes,ext,album))}
+      catch(err){log('album-unavailable',err.message)}
+    }
+    await fs.rename(dest + '.tmp',dest)
+  } catch (err) {
+    if(wrotePreview)await fs.unlink(preview).catch(()=>{})
+    if(album)await fs.unlink(bundlePath(name)).catch(()=>{})
+    if (err.code !== 'EEXIST') await fs.unlink(dest + '.tmp').catch(()=>{})
+    throw err
+  }
+  if(sessionId===mediaSession)currentFiles.add(name)
+  return name
+}
+async function printers() {
+  return (await within(win.webContents.getPrintersAsync(),8000,'Windows printer list timed out.')).map(p=>p.name)
+}
+async function install() {
+  const raw = require('original-fs').promises
+  const dest = installedPath
+  const shortcut = path.join(testing ? testDir : app.getPath('desktop'),'Flashbox.lnk')
+  const src = path.dirname(process.execPath)
+  if (path.relative(src,dest)==='') return 'Already running the installed copy.'
+  const exists = async p=>raw.access(p).then(()=>true,()=>false)
+  if (await exists(dest) || await exists(shortcut)) throw Error('Flashbox or its shortcut already exists. Your existing installation was left alone.')
+  if (!testing) {
+    const result=await dialog.showMessageBox(win,{type:'question',buttons:['Install','Cancel'],cancelId:1,
+      message:'Install Flashbox for this Windows account?',detail:'Copy the app to '+dest+' and create a desktop shortcut. Your existing photos and Windows drivers stay as they are.'})
+    if (result.response!==0) return 'Installation canceled.'
+  }
+  await raw.mkdir(path.dirname(dest),{recursive:true})
+  await raw.mkdir(dest)
+  for (const folder of ['', 'locales','resources']) {
+    if (folder) await raw.mkdir(path.join(dest,folder))
+    for (const entry of await raw.readdir(path.join(src,folder),{withFileTypes:true})) {
+      if (!entry.isFile() || entry.isSymbolicLink()) continue
+      const n = entry.name
+      const allowed = folder==='resources' ? n==='app.asar' :
+        folder==='locales' ? n.endsWith('.pak') :
+        /^(Flashbox\.exe|START HERE\.txt|LICENSE|LICENSES\.chromium\.html|version|icudtl\.dat|vk_swiftshader_icd\.json|[\w.-]+\.(dll|bin|pak))$/i.test(n)
+      if (allowed) await raw.copyFile(path.join(src,folder,n),path.join(dest,folder,n))
+    }
+  }
+  const exe=path.join(dest,'Flashbox.exe')
+  await raw.access(exe)
+  const icon=path.join(dest,'Flashbox.ico')
+  await raw.writeFile(icon,await fs.readFile(path.join(__dirname,'assets','Flashbox.ico')))
+  if(!shell.writeShortcutLink(shortcut,'create',{target:exe,cwd:dest,icon,iconIndex:0,description:'Open Flashbox photo booth'}))
+    throw Error('Copied to '+dest+' but could not create the desktop shortcut.')
+  return 'Installed. Start Flashbox from your desktop shortcut.'
+}
+let printing = false
+async function printSheet({printer,copies}) {
+  if (printing) throw Error('Another print is still in progress.')
+  if (uncertainJob) throw Error('Check the Windows queue before restarting Flashbox. A previous job has an unknown status.')
+  if (guestMode && (!printer || copies!==1)) throw Error('An operator must configure a printer first.')
+  if (![1,2,3,4,5].includes(copies)) throw Error('Choose 1 to 5 copies.')
+  printing = true
+  try {
+    if (printer && !(await printers()).includes(printer)) throw Error('Printer unavailable. Try the Windows print dialog.')
+    if (printer&&!testing) {
+      const check=inspectPrinter(await queryPrinters(),printer)
+      if (check.error) throw Error(check.error)
+    }
+    const wc = win.webContents
+    if (testing) {
+      const pdf = await wc.printToPDF({pageSize:{width:4,height:6},printBackground:true,margins:{top:0,bottom:0,left:0,right:0}})
+      await fs.writeFile(path.join(testDir,'sheet.pdf'),pdf)
+      return true
+    }
+    const options = {silent:!!printer, copies, color:true, printBackground:true, margins:{marginType:'none'}, landscape:false}
+    if (printer) {
+      options.deviceName = printer
+      options.usePrinterDefaultPageSize = true
+    } else options.pageSize = {width:101600,height:152400}
+    log('print-request',copies+' sheet(s)')
+    const job=new Promise((resolve,reject)=>wc.print(options,(ok,reason)=>{
+      log('print-response',ok?'accepted':reason)
+      if (ok) resolve(true)
+      else if (/cancel/i.test(reason)) resolve(false)
+      else reject(Error(reason || 'Check your printer and paper settings.'))
+    }))
+    if (!printer) return await job
+    try { return await within(job,45000,'Print timed out. Check the Windows queue before reprinting.') }
+    catch(e){if(e.message.includes('timed out')) uncertainJob=true; throw e}
+  } finally { printing = false }
+}
+async function request(event, command, value) {
+  if (event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame ||
+      event.senderFrame.url !== pathToFileURL(index).href) throw Error('Unknown window.')
+  if(guestMode && ['install','support','list','open','thumb','folder','logs','guide','preflight','export','login','pair','shareStatus','unpair','testQR','autoConnect'].includes(command))
+    throw Error('Exit guest mode to use this control.')
+  switch (command) {
+    case 'init': return {library, fullscreen:win.isFullScreen(), installed,
+      login:installed&&!testing&&app.getLoginItemSettings().openAtLogin}
+    case 'login': {
+      if(!installed||testing||typeof value!=='boolean')throw Error('Choose this option from the installed app.')
+      app.setLoginItemSettings({openAtLogin:value})
+      return app.getLoginItemSettings().openAtLogin
+    }
+    case 'save': return savePhoto(value)
+    case 'gif': return encodeGif(value)
+    case 'saveClip': return saveClip(value)
+    case 'resetMedia': resetMedia();return
+    case 'cancelShare':downloads.cancel();return
+    case 'shareStatus':return downloads.status()
+    case 'autoConnect':if(!testing)await fs.rm(downloads.optOut,{force:true});return
+    case 'testQR':return downloads.share({name:testCard,mode:value.mode,adapter:value.adapter})
+    case 'pair':{
+      if(testing)return false
+      const file=await dialog.showOpenDialog(win,{title:'Connect Tianlala mobile downloads',properties:['openFile'],
+        filters:[{name:'Booth connection',extensions:['boothlink']}]})
+      if(file.canceled||guestMode)return false
+      await downloads.configure(file.filePaths[0])
+      return true
+    }
+    case 'unpair':{
+      if(testing)return
+      const result=await dialog.showMessageBox(win,{type:'question',buttons:['Disconnect','Cancel'],cancelId:1,
+        message:'Disconnect mobile downloads on this PC?',detail:'Automatic setup stays off until you enable it in Sharing.'})
+      if(result.response===0&&!guestMode)await downloads.disconnect()
+      return
+    }
+    case 'bundleInfo':return bundleInfo(value)
+    case 'addRecap':return addRecap(value)
+    case 'share':
+      checkSession(value.name)
+      if(!filePattern.test(value.name))throw Error('Invalid file.')
+      return downloads.share({...value,name:value.album?value.name+'.zip':value.name})
+    case 'open': return getPhoto(value,false)
+    case 'thumb': return getPhoto(value,true)
+    case 'list': {
+      let files
+      try { files = await fs.readdir(library) }
+      catch (e) { if (e.code === 'ENOENT') return {names:[],total:0}; throw e }
+      const names = files.filter(n=>filePattern.test(n)).sort().reverse()
+      const start = Math.max(0, Number(value)|0)
+      return {names:names.slice(start,start+24),total:names.length}
+    }
+    case 'folder': {
+      if (testing) return
+      await fs.mkdir(library,{recursive:true})
+      const error = await shell.openPath(library)
+      if (error) throw Error(error)
+      return
+    }
+    case 'printers': return printers()
+    case 'guide': return catalog.map(({model,help,type,brand,route,source})=>({model,help,type,brand,route,source}))
+    case 'preflight': return preflight(value)
+    case 'check': return inspectPrinter(await queryPrinters(),value)
+    case 'export': {
+      if (typeof value!=='string'||Buffer.byteLength(value)>48*1024*1024) throw Error('Use smaller artwork before exporting.')
+      const file=testing?path.join(testDir,'design.flashbox'):
+        (await dialog.showSaveDialog(win,{title:'Export this design',defaultPath:'Booth design.flashbox',
+          filters:[{name:'Flashbox design',extensions:['flashbox']}]})).filePath
+      if(!file)return false
+      if(path.extname(file).toLowerCase()!=='.flashbox')throw Error('Save as a .flashbox file.')
+      await fs.writeFile(file,value,{encoding:'utf8',flush:true})
+      return true
+    }
+    case 'space': return freeSpace(library).catch(()=>freeSpace(path.dirname(library)))
+    case 'guest': guestSession(value); return
+    case 'report': log('booth',value); return
+    case 'logs': if(!testing)shell.showItemInFolder(logFile()); return
+    case 'install': return install()
+    case 'support': {
+      const link=Number.isInteger(value) ? catalog[value]?.url : links.get(value)
+      if(link&&!testing) await shell.openExternal(link)
+      return
+    }
+    case 'print': return printSheet(value)
+    case 'full': win.setFullScreen(!!value); return !!value
+    case 'licenses': return fs.readFile(path.join(__dirname,'assets','credits.txt'),'utf8')
+    default: throw Error('Unknown action.')
+  }
+}
+app.whenReady().then(async () => {
+  log('start',app.getVersion())
+  Menu.setApplicationMenu(null)
+  const ses = session.defaultSession
+  ses.setPermissionCheckHandler((wc,permission,origin,d) =>
+    wc === win?.webContents && permission === 'media' && ['video','audio'].includes(d.mediaType))
+  ses.setPermissionRequestHandler((wc,permission,respond,d) => respond(
+    wc === win?.webContents && permission === 'media' && d.mediaTypes?.includes('video') && d.mediaTypes.every(t=>t==='video'||t==='audio')))
+  ses.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*','ws://*/*','wss://*/*']}, (d,cb)=>cb({cancel:true}))
+  const {width,height} = screen.getPrimaryDisplay().workAreaSize
+  win = new BrowserWindow({
+    title:'Flashbox',width:Math.min(1340,width-32),height:Math.min(890,height-36),
+    minWidth:650,minHeight:515,show:false,backgroundColor:'#fbf8f1',icon:path.join(__dirname,'assets','icon.png'),
+    webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,
+      backgroundThrottling:!testing, devTools:testing, offscreen:testing}
+  })
+  win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
+  win.webContents.on('will-navigate', e=>e.preventDefault())
+  win.webContents.on('will-attach-webview',e=>e.preventDefault())
+  ipcMain.handle('booth',async(...args)=>{
+    try{return await request(...args)}
+    catch(e){log('failed '+args[1],e.message);throw e}
+  })
+  let stalled, failures=[], closing=false
+  win.on('unresponsive',()=>{
+    clearTimeout(stalled)
+    stalled=setTimeout(()=>{
+      if(guestMode && !closing && !printing && !win.isDestroyed()){
+        log('recovery','unresponsive guest session')
+        win.webContents.forcefullyCrashRenderer()
+      }
+    },45000)
+  })
+  win.on('responsive',()=>clearTimeout(stalled))
+  win.webContents.on('render-process-gone',(_,details)=>{
+    resetMedia()
+    clearTimeout(stalled)
+    if(closing||win.isDestroyed())return
+    if(printing)uncertainJob=true
+    log('renderer-stopped',details.reason)
+    failures=failures.filter(n=>Date.now()-n<120000)
+    if(failures.length>=3){
+      dialog.showErrorBox('Flashbox needs attention','The booth closed repeatedly. Check operations.log and restart the app.')
+      app.quit()
+      return
+    }
+    failures.push(Date.now())
+    setTimeout(()=>{if(!closing&&!win.isDestroyed())win.loadFile(index).catch(e=>log('reload',e.message))},1200)
+  })
+  win.on('close',()=>{closing=true;clearTimeout(stalled);downloads.close()})
+  win.on('closed',()=>app.quit())
+  await win.loadFile(index)
+  if (!testing) win.show()
+})
+app.on('window-all-closed',()=>app.quit())

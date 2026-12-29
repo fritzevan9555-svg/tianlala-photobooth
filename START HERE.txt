@@ -1,0 +1,230 @@
+TIANLALA PHOTOBOOTH  /  FLASHBOX 1.4
+Windows x64  •  Operator guide
+
+GET STARTED
+
+1. Close Flashbox, run Flashbox-Setup.msi and open the Flashbox desktop
+   shortcut. Setup installs for the current Windows account. If you previously
+   used the built-in installer, back up and move the old application folder
+   and shortcut first. Get the unsigned installer from the official release.
+   Compare its SHA-256 checksum with SHA256.txt and follow your PC's policies.
+
+2. For portable use, extract the whole ZIP and open Flashbox.exe inside the
+   Flashbox folder. Keep all files together. Click the gear or press Ctrl +
+   comma for Settings. Under Sharing, select Test QR to connect this PC.
+   The official release connects automatically on the first mobile transfer.
+   The portable app also offers Settings > Booth > Install on this PC.
+   Choose one installation method per PC.
+
+3. In Settings > Devices, select your camera and click Test camera. Check focus,
+   crop, lighting, resolution and mirror direction. Stop the test. Choose the printer by name.
+   Load 4 × 6 postcard media and set the Windows printing preferences to portrait.
+   Click Test print, inspect the preview, then confirm Print for one real sheet.
+   The separate Windows print dialog is available to an operator.
+
+4. Use Click to Start, select the layout, open the camera and press Take photos.
+   The countdown runs once per shot. Choose Stickers & more, change the frame or tap
+   one thumbnail to retake. Save & finish writes the final JPEG. Print saves a
+   copy first. Open Gallery to reprint, offer a new QR code or open the folder.
+   For a GIF or video, choose the format, press Record and wait for the timer.
+   Review your clip, retake it or use Save to phone or Save & finish.
+
+5. Set up Settings > Booth > Guest mode when the hardware is ready. Save settings.
+   The booth opens full screen, hides operator controls, keeps the display awake
+   while running and returns to the start screen after inactivity. Guests see
+   a 15-second warning before an idle session discards unsaved shots.
+   Press Ctrl + Shift + G with a keyboard to leave guest mode.
+   F11 toggles full screen outside guest mode. Esc backs out or cancels a timer.
+
+   Guest mode persists across launches. It leaves Windows unlocked. Use a
+   dedicated Windows account with the appropriate kiosk controls in public.
+   The installed copy offers an optional launch at Windows sign-in. It is off
+   by default. Flashbox does not log in to Windows or power on a computer.
+
+MAKE IT YOURS
+
+Settings > Start screen
+   The velvet theme uses the TIANLALA artwork and a separate start button.
+   Set a fixed layout to go directly to the camera. Change the booth name,
+   logo, background, button or colors. The headline and second line appear on
+   the layout picker. To use your own full-screen design, choose Tap anywhere
+   poster and upload an image. Choose Match the welcome screen, Tianlala
+   velvet, Charcoal & gold or Studio light. Preview formats lets you inspect
+   the five choices. A fixed format skips the picker. Button color applies
+   to the velvet welcome screen and the dark themes' main actions.
+
+Settings > Frames
+   Browse 60 styles and 43 decoration patterns. Adjust the title, frame,
+   date, type, logo, color, border and corners. A PNG overlay is separate for
+   each layout. Use transparent openings over the photos. For strips use
+   600 × 1800 pixels. For grid and single use 1800 × 1200. Preview the crop.
+   Set three or four shots per strip in Devices. Choose Tianlala velvet and
+   Use welcome logo for a branded print. This copies the current logo. Repeat
+   after changing your welcome logo. Check contrast against your frame color.
+
+Settings > Frames > Templates & stickers
+   Set Preview to Strip, Grid or Single before opening the editor. Each has
+   12 template choices. Use Instant print, Scrapbook, Cinema or Postage stamp,
+   or try the special choices at the end. Feature left and Feature right use
+   all four grid shots. Big first shot and Big last shot fit both strip lengths.
+   Switching templates changes cropping. Check every face before printing.
+
+   Choose Frames to browse all 60 or pick Tea shop, Romance, Celebration,
+   Outdoors, Friends or After hours. Switch off Illustrated accents to hide
+   the two built-in stickers on a new frame. Choose Decoration > None to turn
+   off repeated borders. The frame and its colors apply to all photo formats.
+
+   Under Stickers, choose from 48 illustrations in six collections. Add up
+   to 20 per design. Drag a sticker or select it and tap where you want it.
+   Use + and − to resize. Use the curved arrows to rotate. The overlapping
+   squares duplicate the selected sticker. Use Remove to delete it or Undo
+   to go back a step. With the preview focused, press Enter to cycle through
+   stickers, the arrow keys to move one and Delete to remove it.
+
+   Choose Apply, then Save settings. Template choices and sticker positions
+   are saved separately for Strip, Grid and Single. An exported design carries
+   all three. Old designs open with their existing frames and classic layouts.
+
+Guest photo review > Stickers & more
+   Guests can personalize their own photo before printing or saving. These
+   changes are cleared at the next session. Turn off guest editing in Booth
+   to lock the event design. Templates and stickers affect still photos only.
+
+Settings > Booth > Export design
+   Copy the .flashbox file to another booth. Choose Import design, check the
+   preview and save settings. Each PC keeps its own gallery, camera, printer,
+   sample mode, guest mode, printing permission, microphone, sharing mode,
+   Wi-Fi settings and pairing. Verify those choices locally.
+
+GIF, VIDEO AND PHONE DOWNLOADS
+
+Settings > Sharing
+   Choose a QR mode and press Test QR. The test uses a built-in image, keeps
+   the camera off and leaves Gallery untouched. For a mobile-data test, turn
+   off Wi-Fi on the phone. Scan the code and tap Download. With local sharing
+   selected, connect the phone to the booth network instead. Go back and use
+   Save settings to keep your changes. Test each PC after moving to a venue.
+
+   GIFs loop 30 frames over 3 seconds at 480 × 270. Video is 1280 × 720 for
+   5, 10 or 15 seconds. MP4 is preferred, with WebM as a fallback. Test on the
+   phones used at your venue. Audio is off by default. Enabling the default
+   microphone opens it during video preview and includes sound in saved video.
+   Make sure guests know when audio is on. Sample mode never uses the microphone.
+   The Frames logo and event name carry over into clips. Only photos print.
+
+Save to phone
+   Each code opens a single session for 15 minutes. Anyone with the code can
+   select individual files or download the whole ZIP. Keep the code private.
+   New photo albums include the edited layout, unframed pictures, a GIF and a
+   silent video recap made from the approved stills. The first QR takes a few
+   seconds to prepare. Video and GIF sessions also include frame grabs and a
+   strip. Older saves and items saved with sharing off may have one file only.
+   Each new code is independent. Downloaded copies remain on guests' devices.
+   Press Finish after scanning. If delivery fails, use Gallery later to retry.
+   The maximum transfer size is just under 16 MiB.
+
+Booth Wi-Fi
+   Choose Booth Wi-Fi only for local transfers. Connect the booth
+   and phones to a trusted private network. Choose the correct network
+   adapter in Sharing and optionally enter the network name shown to guests.
+   Phones must be able to reach the PC on TCP port 48736. Guest isolation,
+   VPNs and firewalls can block access. Keep the PC and app on. Use a trusted
+   private network only. The local page and file transfer use unencrypted
+   HTTP. Closing the app or switching the sharing adapter can end local links.
+
+Mobile data
+   The official build connects to the shared Tianlala Serpong service without
+   an operator login or manual pairing file. Each new Windows profile gets its
+   own upload credential. Existing pairings stay in place. If you disconnect,
+   select Enable automatic setup in Sharing to reconnect. Service limits apply.
+   Check local consent and retention requirements before using guest images.
+   The app encrypts the selected file before uploading it. Its decryption key
+   is in the QR link. The service checks expiry and schedules deletion.
+   The booth needs internet for uploads. A phone on cellular data can use
+   the link once it is ready. Test with the phone's Wi-Fi turned off.
+   Disconnect removes this PC's saved pairing and stops automatic setup.
+   Turn QR codes Off and save settings to hide sharing on this PC.
+
+PHOTOS AND PRINTS
+
+The Windows Pictures folder contains a Flashbox subfolder. Check the exact
+path in Settings > Booth. The app stores finished JPEGs, GIFs, videos and
+clip thumbnails in .previews. When sharing is enabled, .albums contains
+unencrypted ZIPs with the separate pictures and media. Include both folders
+when managing retention or removing a session. Save & finish and Print stay local.
+Save to phone can upload an encrypted copy when mobile sharing is configured.
+Windows backup or folder redirection may independently sync your Pictures
+folder. There is no automatic cleanup of local originals or thumbnails.
+Plan offload and deletion of both according to your event's retention policy.
+
+A strip is saved once digitally. A print sheet contains two identical strips.
+Grid and single photos fill one landscape sheet. The printer driver controls
+paper, margins, ribbon, borderless overscan and cutting. Check the center cut
+on real media. The software cannot confirm that a physical print came out.
+
+If a print stalls, inspect the printer and Windows queue before retrying.
+Flashbox never intentionally retries an uncertain print automatically. Guest
+printing requires a direct printer selection. A guest can send one sheet per
+print confirmation. Use Gallery for operator reprints.
+
+DEVICE SETUP
+
+Open Settings > Devices and use Refresh after connecting equipment. The check
+reads camera driver status, printer queue, paper size, orientation and color
+where Windows reports them. It leaves Windows preferences unchanged. A driver
+can report normal status even with a disconnected printer or empty paper tray.
+
+Test camera opens a live preview without recording or saving photos. The
+measured frame rate reflects preview delivery on this PC. The test reports
+disconnects, a stalled feed, slow video and resolution below 720p. Start at
+1080p. Try 720p if the feed is unstable. 4K requires adequate camera, cable
+and PC performance. The actual resolution can differ from the preference.
+The preference stays on this PC when transferring designs. It affects the
+source image. Saved video, GIF and print dimensions stay the same.
+
+Find a driver or setup guide searches 270 camera and 3,308 printer references.
+Filter by device type and brand or enter part of a model number. Each result
+has setup notes and a support or reference link. Some are regional models,
+older devices or product families. This list does not establish Windows
+compatibility, postcard support or a completed Flashbox hardware test.
+Flashbox can also use unlisted Windows video inputs and printer queues.
+The ZIP includes no third-party drivers or DSLR still shutter control over PTP.
+Windows provides the UVC driver for compatible webcams.
+https://learn.microsoft.com/en-us/windows-hardware/drivers/stream/usb-video-class-driver-overview
+
+For a mirrorless camera or DSLR use USB streaming, the maker’s webcam utility
+or a suitable USB capture device. Close other apps holding the camera. If a
+device disappears, reconnect it and click Refresh or Test camera. A guest
+session retries a disconnected camera and requires a new shutter press.
+
+Canon SELPHY CP1000 users should check OS support and install the official
+package if necessary. Canon lists Windows 10 for its v1.1 driver.
+https://asia.canon/en/support/0100770207?model=SELPHY+CP1000
+For the CP1000, check USB power and data, and use P postcard media, 100 × 148 mm.
+Open Windows Settings > Bluetooth & devices > Printers & scanners, choose the
+printer and open Printing preferences. Choose portrait and matching borderless
+paper. Refresh in Flashbox. Test print opens a preview before sending a sheet.
+The existence of a Windows print queue alone does not establish connectivity.
+
+BEFORE OPERATING UNATTENDED
+
+• On each proposed PC, camera, printer and driver configuration, run a full-day
+  pilot. Use the actual lighting, USB hub, power supply, paper and cutter.
+• Run every layout, including retakes, guest timeouts and repeated prints. Test
+  after a reboot and after connecting the devices in a different order.
+• Check recovery from camera disconnection, printer offline, exhausted media,
+  a jam or an interrupted job. Resolve hardware problems before reprinting.
+• Verify the gallery after a restart. Monitor free disk space, printer backlog,
+  temperature and supplies. Have an operator and spare media available.
+• Test every download format on actual guest phones. Check poor connectivity,
+  a canceled upload, QR expiry, local access and service quotas before an event.
+• Settings > Booth > Show error log opens the location of operations.log.
+  Diagnostics stay local and rotate at about 1 MB. A recovered screen can
+  lose an unfinished session. A full app or OS failure can require a restart.
+
+Keep a known working ZIP and exported design for recovery. The installed app
+is under %LOCALAPPDATA%\Programs\Flashbox. Before removing the app, disable
+launch at sign-in, exit Flashbox and back up the design and photos. To remove
+the MSI version, open Windows Settings > Apps > Installed apps > Tianlala Flashbox.
+For a portable or built-in install, remove the app folder and its shortcut.
+Photos and preferences remain on the PC.

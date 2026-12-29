@@ -1,0 +1,106 @@
+'use strict'
+const $=id=>document.getElementById(id)
+const formats={jpg:['photo','image/jpeg'],gif:['GIF','image/gif'],mp4:['video','video/mp4'],webm:['video','video/webm']}
+const local=location.protocol==='http:' && location.hostname!=='localhost' && location.hostname!=='127.0.0.1'
+function keyBytes(str) {
+  return Uint8Array.from(atob(str.replaceAll('-','+').replaceAll('_','/')+'='),ch=>ch.charCodeAt(0))
+}
+function openAlbum(bytes){
+  if(bytes.byteLength>16*1024*1024)throw Error('Too large')
+  const v=new DataView(bytes),files=[],names=new Set()
+  let p=0
+  while(files.length<7&&v.getUint32(p,true)===0x04034b50){
+    const n=v.getUint32(p+18,true),length=v.getUint16(p+26,true),offset=p+30+length
+    if(!n||v.getUint16(p+8,true)||v.getUint16(p+28,true)||n!==v.getUint32(p+22,true)||length>18||offset+n>bytes.byteLength)throw Error('Bad item')
+    const name=new TextDecoder().decode(new Uint8Array(bytes,p+30,length))
+    if(names.has(name)||!/^(Booth\.jpg|Photo-0[1-4]\.jpg|Loop\.gif|Video\.(mp4|webm))$/.test(name))throw Error('Bad name')
+    names.add(name)
+    const ext=name.split('.')[1]
+    const label=name==='Booth.jpg'?'Booth photo':ext==='jpg'?'Photo '+Number(name[7]):ext==='gif'?'GIF':'Video'
+    files.push(makeItem(bytes.slice(offset,offset+n),name,ext,label))
+    p=offset+n
+  }
+  if(!names.has('Booth.jpg')||v.getUint32(p,true)!==0x02014b50)throw Error('Incomplete album')
+  return files
+}
+function makeItem(bytes,name,ext,label){
+  const [kind,type]=formats[ext]
+  const file=new File([bytes],name,{type})
+  return {file,kind,url:URL.createObjectURL(file),label}
+}
+function show(items,index){
+  const {kind,file,url,label}=items[index]
+  $('clip').pause()
+  $('clip').removeAttribute('src')
+  $('clip').load()
+  $('pic').hidden=kind==='video'
+  $('clip').hidden=kind!=='video'
+  $(kind==='video'?'clip':'pic').src=url
+  $('position').textContent=label+' · '+(index+1)+' of '+items.length
+  Array.from($('items').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
+  Object.assign($('download'),{href:url,download:file.name,textContent:'Download '+label.toLowerCase().replace('gif','GIF')+' · '+(file.size/1048576).toFixed(1)+' MB',hidden:false})
+  $('share').hidden=true
+  if(typeof navigator.share==='function'&&navigator.canShare?.({files:[file]})) {
+    $('share').hidden=false
+    $('share').onclick=async()=>{
+      try{await navigator.share({files:[file]})}
+      catch(e){if(e.name!=='AbortError')$('expiry').textContent='Use Download to save your file instead.'}
+    }
+  }
+}
+async function load() {
+  const match=/^#([A-Za-z0-9_-]{32})\.(local|[A-Za-z0-9_-]{43})\.(jpg|gif|mp4|webm|zip)$/.exec(location.hash)
+  if(!match) {
+    $('title').textContent='Scan your booth QR'
+    $('status').textContent='Use the code shown at the booth to open your file.'
+    return
+  }
+  const [,id,key,ext]=match
+  const kind=ext==='zip'?'album':formats[ext][0]
+  $('title').textContent='Opening your '+kind+'…'
+  $('status').textContent='Keep this page open while it loads.'
+  $('retry').hidden=true
+  try {
+    const resp=await fetch('/file/'+id,{cache:'no-store',referrerPolicy:'no-referrer',credentials:'omit',signal:AbortSignal.timeout(60000)})
+    if(resp.status===404||resp.status===410){
+      $('title').textContent='This link has expired'
+      $('status').textContent='Ask the booth operator for a new code.'
+      return
+    }
+    if(!resp.ok)throw Error()
+    let bytes=await resp.arrayBuffer()
+    if(key!=='local'){
+      if(local||!crypto.subtle)throw Error()
+      const secret=await crypto.subtle.importKey('raw',keyBytes(key),'AES-GCM',false,['decrypt'])
+      bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},secret,bytes.slice(12))
+    }
+    const name='Tianlala-'+id.slice(0,6)+'.'+ext
+    const items=ext==='zip'?openAlbum(bytes):[makeItem(bytes,name,ext,kind)]
+    if(ext==='zip'){
+      document.body.classList.add('album')
+      $('items').hidden=$('position').hidden=false
+      $('items').replaceChildren(...items.map(({kind,url,label},index)=>{
+        const b=document.createElement('button')
+        b.type='button';b.setAttribute('aria-label',label);b.title=label
+        if(kind==='photo'){
+          const img=new Image();img.alt='';img.src=url;b.append(img)
+        }else b.textContent=label
+        b.onclick=()=>show(items,index)
+        return b
+      }))
+      Object.assign($('all'),{href:URL.createObjectURL(new Blob([bytes],{type:'application/zip'})),download:name,textContent:'Download all '+items.length+' files · ZIP',hidden:false})
+    }
+    show(items,0)
+    $('title').textContent='Your '+kind+' is ready'
+    $('status').hidden=true
+    $('help').hidden=false
+    $('expiry').textContent='Save a copy now. The QR link is temporary.'
+  }catch{
+    $('title').textContent='Couldn’t open your file'
+    $('status').textContent=key==='local'?'Join the booth Wi-Fi and try again.':'Check your data connection or open this link in Safari or Chrome.'
+    $('retry').hidden=false
+  }
+}
+$('retry').onclick=load
+window.addEventListener('hashchange',()=>location.reload())
+load()
