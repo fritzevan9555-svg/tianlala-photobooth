@@ -9,19 +9,23 @@ const runtimes={
   arm64:['Apple-Silicon','4b70082b29acbb746d1a0d4f20290ca7f988f2c07a29a2082b2b3b88bac79b1e'],
   x64:['Intel','5f24b6b10fdc4c40ca1ff4927cc4f7f29a3743f63230a4970d10c282f5b8ab2f']
 }
-const arch=process.arch
-if(process.platform!=='darwin'||!runtimes[arch])throw Error('Build natively on a Mac.')
-const [label,checksum]=runtimes[arch]
+if(process.platform!=='darwin'||!runtimes[process.arch])throw Error('Build on a Mac.')
+const arch=process.env.FLASHBOX_UNIVERSAL==='1'?'universal':process.arch
+const targets=arch==='universal'?['x64','arm64']:[arch]
+// The universal fallback fills the Apple silicon download slot, keeping the smaller Intel image.
+const label=runtimes[targets.includes('arm64')?'arm64':'x64'][0]
 const {version}=JSON.parse(readFileSync('src/package.json','utf8'))
 const run=(tool,...args)=>execFileSync(tool,args,{stdio:'inherit'})
 const digest=file=>createHash('sha256').update(readFileSync(file)).digest('hex')
 mkdirSync('.build',{recursive:true})
 const tmp=mkdtempSync(path.resolve('.build/mac-'))
 const asar=path.resolve(process.argv[2]||'.build/app.asar')
-const filename='electron-v'+electronVersion+'-darwin-'+arch+'.zip'
-const zip=path.join(tmp,filename)
-run('curl','-fsSL','--retry','3','-o',zip,'https://github.com/electron/electron/releases/download/v'+electronVersion+'/'+filename)
-if(digest(zip)!==checksum)throw Error('Unexpected Electron archive')
+for(const target of targets){
+  const filename='electron-v'+electronVersion+'-darwin-'+target+'.zip'
+  const zip=path.join(tmp,filename)
+  run('curl','-fsSL','--retry','3','-o',zip,'https://github.com/electron/electron/releases/download/v'+electronVersion+'/'+filename)
+  if(digest(zip)!==runtimes[target][1])throw Error('Unexpected Electron archive')
+}
 const icons=path.join(tmp,'Flashbox.iconset')
 mkdirSync(icons)
 for(const size of [16,32,128,256,512]){
@@ -36,6 +40,7 @@ run('iconutil','-c','icns',icons,'-o',icon)
 const [folder]=await packager({
   name:'Flashbox',appBundleId:'com.tianlala.serpong.flashbox',appVersion:version,
   dir:path.resolve('src'),out:tmp,arch,platform:'darwin',prebuiltAsar:asar,
+  osxUniversal:{mergeASARs:false},
   electronZipDir:tmp,electronVersion,icon,appCategoryType:'public.app-category.photography',
   extendInfo:{
     NSCameraUsageDescription:'Flashbox uses your camera for booth photos, GIFs and video.',
@@ -57,7 +62,13 @@ mkdirSync(mount)
 run('hdiutil','attach','-readonly','-nobrowse','-mountpoint',mount,dmg)
 try{
   const app=path.join(mount,'Flashbox.app')
-  run('codesign','--verify','--deep','--strict',app)
+  run('codesign','--verify','--all-architectures','--deep','--strict',app)
+  const slices=targets.map(target=>target==='x64'?'x86_64':'arm64')
+  for(const binary of ['MacOS/Flashbox','Frameworks/Electron Framework.framework/Electron Framework']){
+    const file=path.join(app,'Contents',binary)
+    run('lipo',file,'-archs')
+    run('lipo',file,'-verify_arch',...slices)
+  }
   if(digest(path.join(app,'Contents/Resources/app.asar'))!==digest(asar))throw Error('Application payload mismatch')
   process.env.FLASHBOX_EXE=path.join(app,'Contents/MacOS/Flashbox')
   run(process.execPath,'tests/mac-smoke.cjs')

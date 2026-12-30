@@ -18,6 +18,7 @@ on:
           - both
           - apple-silicon
           - intel
+          - universal
 
 permissions:
   contents: write
@@ -28,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: ${{ fromJSON(inputs.target == 'apple-silicon' && '["macos-26"]' || inputs.target == 'intel' && '["macos-26-intel"]' || '["macos-15","macos-15-intel"]') }}
+        runner: ${{ fromJSON(inputs.target == 'universal' && '["macos-15-intel"]' || inputs.target == 'apple-silicon' && '["macos-26"]' || inputs.target == 'intel' && '["macos-26-intel"]' || '["macos-15","macos-15-intel"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 16
     env:
@@ -57,6 +58,8 @@ jobs:
           echo "$ZIP_SHA  .build/verified.zip" | shasum -a 256 -c -
           unzip -p .build/verified.zip Flashbox/resources/app.asar > .build/app.asar
       - name: Build, mount and test with simulated devices
+        env:
+          FLASHBOX_UNIVERSAL: ${{ inputs.target == 'universal' && '1' || '0' }}
         run: |
           npm ci --ignore-scripts --no-fund --no-audit
           node tests/mac-printer.cjs

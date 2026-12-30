@@ -37,6 +37,8 @@ node installer/mac.mjs
 
 For official releases, the **Mac disk images** workflow takes the draft release ID and verified Windows ZIP SHA-256. Run it from the same main commit as the draft. Each runner reuses the verified `app.asar`, checks the mounted copy byte for byte and uploads its tested image to the draft. Verify all four package hashes and attach SHA256.txt before publication. The workflow does not publish the release. The images have no Apple Developer ID signature or notarization.
 
+If an Apple silicon runner is unavailable, the **universal** workflow target builds both slices on an Intel Mac. It uses the same Apple silicon download name. The workflow verifies both architectures in the mounted executable and framework, then runs the app on the host processor. For a local universal build, use `FLASHBOX_UNIVERSAL=1 node installer/mac.mjs`.
+
 ## Run the checks
 
 Build first. Run tests sequentially from the project root. They share output locations. The media test requires `ffprobe` on PATH and a Playwright Chromium headless shell. Set `FLASHBOX_TEST_BROWSER` to its executable path if needed. The GIF quality test uses `ffmpeg` to decode a moving resolution chart and checks that a high-motion grid fits in one QR album.
