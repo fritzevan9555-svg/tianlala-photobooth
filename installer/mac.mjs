@@ -37,10 +37,32 @@ for(const size of [16,32,128,256,512]){
 }
 const icon=path.join(tmp,'Flashbox.icns')
 run('iconutil','-c','icns',icons,'-o',icon)
+const signIdentity=(process.env.APPLE_SIGN_IDENTITY||'').trim()
+const signKeychain=(process.env.APPLE_KEYCHAIN||'').trim()
+const apiKeyPath=(process.env.APPLE_API_KEY_PATH||'').trim()
+const apiKeyId=(process.env.APPLE_API_KEY_ID||'').trim()
+const apiIssuerId=(process.env.APPLE_API_ISSUER_ID||'').trim()
+const shouldNotarize=Boolean(signIdentity&&apiKeyPath&&apiKeyId)
+const entitlements=path.resolve('installer/entitlements.mac.plist')
 const [folder]=await packager({
   name:'Flashbox',appBundleId:'com.tianlala.serpong.flashbox',appVersion:version,
   dir:path.resolve('src'),out:tmp,arch,platform:'darwin',prebuiltAsar:asar,
   osxUniversal:{mergeASARs:false},
+  ...(signIdentity?{
+    osxSign:{
+      identity:signIdentity,
+      ...(signKeychain?{keychain:signKeychain}:{}),
+      continueOnError:false,
+      optionsForFile:()=>({entitlements,hardenedRuntime:true})
+    }
+  }:{}),
+  ...(shouldNotarize?{
+    osxNotarize:{
+      appleApiKey:apiKeyPath,
+      appleApiKeyId:apiKeyId,
+      ...(apiIssuerId?{appleApiIssuer:apiIssuerId}:{})
+    }
+  }:{}),
   electronZipDir:tmp,electronVersion,icon,appCategoryType:'public.app-category.photography',
   extendInfo:{
     NSCameraUsageDescription:'Flashbox uses your camera for booth photos, GIFs and video.',
@@ -51,11 +73,21 @@ const [folder]=await packager({
 const bundle=path.join(folder,'Flashbox.app')
 const dmg=path.resolve('.build/Flashbox-Mac-'+label+'.dmg')
 run('plutil','-lint',path.join(bundle,'Contents/Info.plist'))
-run('codesign','--force','--deep','--sign','-',bundle)
+if(!signIdentity)run('codesign','--force','--deep','--sign','-',bundle)
 run('codesign','--verify','--deep','--strict',bundle)
 symlinkSync('/Applications',path.join(folder,'Applications'))
 copyFileSync('START HERE.txt',path.join(folder,'START HERE.txt'))
 run('hdiutil','create','-volname','Flashbox','-srcfolder',folder,'-fs','HFS+','-format','UDZO',dmg)
+if(signIdentity){
+  run('codesign','--force','--sign',signIdentity,'--timestamp',...(signKeychain?['--keychain',signKeychain]:[]),dmg)
+  run('codesign','--verify','--strict',dmg)
+}
+if(shouldNotarize){
+  run('xcrun','notarytool','submit',dmg,'--key',apiKeyPath,'--key-id',apiKeyId,...(apiIssuerId?['--issuer',apiIssuerId]:[]),'--wait')
+  run('xcrun','stapler','staple',dmg)
+  run('xcrun','stapler','validate',dmg)
+  run('spctl','--assess','--type','open','--context','context:primary-signature','--verbose',dmg)
+}
 run('hdiutil','verify',dmg)
 const mount=path.join(tmp,'mounted')
 mkdirSync(mount)

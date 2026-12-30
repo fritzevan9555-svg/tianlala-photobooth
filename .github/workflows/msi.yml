@@ -1,0 +1,90 @@
+name: Windows MSI installer
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (for example v1.5.0, published or draft)
+        required: true
+        type: string
+      zip_sha256:
+        description: SHA-256 of the verified Flashbox-Windows.zip attached to that release
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      TAG: ${{ inputs.tag }}
+      ZIP_SHA: ${{ inputs.zip_sha256 }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Download and verify Flashbox-Windows.zip
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:TAG -notmatch '^v\d+\.\d+\.\d+$') { throw 'Invalid tag format' }
+          if ($env:ZIP_SHA -notmatch '^[A-Fa-f0-9]{64}$') { throw 'Invalid zip_sha256 format' }
+          $version = (Get-Content -LiteralPath 'src\package.json' -Raw | ConvertFrom-Json).version
+          if ($env:TAG -ne "v$version") { throw "Tag $($env:TAG) does not match src/package.json version v$version" }
+          New-Item -ItemType Directory -Force -Path '.build' | Out-Null
+          gh release download $env:TAG -R $env:GITHUB_REPOSITORY --pattern 'Flashbox-Windows.zip' --dir '.build' --clobber
+          if ($LASTEXITCODE) { throw 'Failed to download Flashbox-Windows.zip' }
+          $actual = (Get-FileHash -LiteralPath '.build\Flashbox-Windows.zip' -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $env:ZIP_SHA.ToLower()) { throw "ZIP SHA-256 mismatch: expected $($env:ZIP_SHA), got $actual" }
+          if (Test-Path -LiteralPath '.build\win-src') { Remove-Item -LiteralPath '.build\win-src' -Recurse -Force }
+          Expand-Archive -LiteralPath '.build\Flashbox-Windows.zip' -DestinationPath '.build\win-src' -Force
+          if (-not (Test-Path -LiteralPath '.build\win-src\Flashbox\Flashbox.exe')) { throw 'Flashbox.exe missing after extract' }
+      - name: Build Flashbox-Setup.msi with WiX
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $src = (Resolve-Path -LiteralPath '.build\win-src\Flashbox').Path
+          & .\installer\package.ps1 -Source $src
+          if (-not (Test-Path -LiteralPath 'Flashbox-Setup.msi')) { throw 'Flashbox-Setup.msi was not created' }
+          $size = (Get-Item -LiteralPath 'Flashbox-Setup.msi').Length
+          if ($size -lt 10MB) { throw "Flashbox-Setup.msi unexpectedly small ($size bytes)" }
+          Write-Host "Built Flashbox-Setup.msi ($size bytes)"
+      - name: Verify MSI payload with administrative extract
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $extract = Join-Path (Resolve-Path '.build').Path 'msi-check'
+          if (Test-Path -LiteralPath $extract) { Remove-Item -LiteralPath $extract -Recurse -Force }
+          $msi = (Resolve-Path -LiteralPath 'Flashbox-Setup.msi').Path
+          $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList '/a', "`"$msi`"", '/qn', "TARGETDIR=`"$extract`"" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "msiexec /a failed with exit code $($proc.ExitCode)" }
+          $origAsar = (Get-FileHash -LiteralPath '.build\win-src\Flashbox\resources\app.asar' -Algorithm SHA256).Hash
+          $found = @(Get-ChildItem -LiteralPath $extract -Recurse -Filter 'app.asar' -File)
+          if ($found.Count -ne 1) { throw "Expected 1 app.asar in MSI extract, found $($found.Count)" }
+          $msiAsar = (Get-FileHash -LiteralPath $found[0].FullName -Algorithm SHA256).Hash
+          if ($origAsar -ne $msiAsar) { throw "MSI app.asar mismatch: expected $origAsar, got $msiAsar" }
+          Write-Host "Verified MSI app.asar SHA-256: $msiAsar ($($found[0].FullName))"
+      - name: Attach Flashbox-Setup.msi and update SHA256.txt
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $msiHash = (Get-FileHash -LiteralPath 'Flashbox-Setup.msi' -Algorithm SHA256).Hash.ToLower()
+          gh release upload $env:TAG -R $env:GITHUB_REPOSITORY 'Flashbox-Setup.msi'
+          if ($LASTEXITCODE) { throw 'Failed to upload Flashbox-Setup.msi' }
+          $shaPath = '.build\SHA256.txt'
+          if (Test-Path -LiteralPath $shaPath) { Remove-Item -LiteralPath $shaPath -Force }
+          $lines = @()
+          gh release download $env:TAG -R $env:GITHUB_REPOSITORY --pattern 'SHA256.txt' --dir '.build' --clobber 2>$null
+          if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $shaPath)) {
+            $lines = @(Get-Content -LiteralPath $shaPath | Where-Object { $_ -and ($_ -notmatch '\s+Flashbox-Setup\.msi$') })
+          }
+          $lines += "$msiHash  Flashbox-Setup.msi"
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location).Path $shaPath), (($lines -join "`n") + "`n"), $utf8NoBom)
+          gh release upload $env:TAG -R $env:GITHUB_REPOSITORY $shaPath --clobber
+          if ($LASTEXITCODE) { throw 'Failed to update SHA256.txt' }
+          Write-Host "Uploaded Flashbox-Setup.msi ($msiHash) to $env:TAG"

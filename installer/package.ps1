@@ -1,6 +1,7 @@
 # Package the same clean application directory as the portable release.
 param([Parameter(Mandatory)][string]$Source)
 $ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = '.build\wix314-binaries.zip'
 if (!(Test-Path -LiteralPath $archive)) {
     curl.exe --fail --location --retry 3 https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip -o $archive
