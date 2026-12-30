@@ -2,8 +2,11 @@
 let layout='strip', page='home', fullscreen=false, photos=[], sessionDate, edit, filter='Original', saved='', retaking=-1
 let liveStream, sampleRun=false, busy=false, runId=0, audio, galleryOffset=0
 let cameraRetry, cameraWatch, lastActive=Date.now(), submitted=false
+// Temporary local defaults until FluxPay server config is wired up.
+const boothPrices={digital:5000,print:25000}
+const formatRupiah=amount=>'Rp'+Number(amount).toLocaleString('id-ID')
 // This choice belongs to one session. Only the operator's allowPrint setting persists.
-let delivery=null
+let delivery=null, selectedCopies=1, draftCopies=1
 const hasDeliveryScreen=c=>c.shareMode!=='off'
 const canPrint=()=>config.allowPrint&&(page!=='review'||delivery!=='digital'&&layout!=='vstrip')
 const pages=all('.page')
@@ -121,10 +124,13 @@ function paintHome(c,skipPoster=false) {
   $('choosePrint').disabled=!c.allowPrint||c.fixed==='vstrip'
   $('printSoon').hidden=c.allowPrint
   $('printDescription').textContent=!c.allowPrint?'Printing is temporarily unavailable.':c.fixed==='vstrip'?'Strip is available for digital only.':'Get a 4 × 6 print and a digital copy.'
+  $('printPrice').textContent=formatRupiah(boothPrices.print)+' / sheet'
+  $('digitalPrice').textContent=formatRupiah(boothPrices.digital)
   $('changeDelivery').hidden=poster||velvet||previewing||!(ask?['poster','velvet'].includes(c.artMode):hasDeliveryScreen(c))
   $('deliveryDot').hidden=$('deliveryStat').hidden=previewing||c.shareMode==='off'||ask
   const digital=!c.allowPrint||delivery==='digital'
-  label($('deliveryStat'),digital?'qr':'print',digital?'Digital only':'Print + QR')
+  const copySuffix=!digital&&delivery==='print'?' · '+selectedCopies+' cop'+(selectedCopies===1?'y':'ies'):''
+  label($('deliveryStat'),digital?'qr':'print',digital?'Digital only':'Print + QR'+copySuffix)
   const allowStrip=hasDeliveryScreen(c)&&digital
   const stripCard=document.querySelector('#layouts [data-layout="vstrip"]')
   if(stripCard)stripCard.hidden=!allowStrip
@@ -144,6 +150,9 @@ function goHome() {
   clearPlayback()
   clearTransfer()
   delivery=null
+  selectedCopies=1
+  draftCopies=1
+  if($('copyPicker').open)$('copyPicker').close()
   call('resetMedia',{digitalOnly:!config.allowPrint})
   if(isMotion()||layout==='vstrip')layout='strip'
   photos=[];edit=null;retaking=-1;saved='';busy=false
@@ -162,15 +171,76 @@ function pickFrame(design=config){
 function beginSession(){
   lastActive=Date.now()
   delivery=null
+  selectedCopies=1
   if(config.fixed&&!hasDeliveryScreen(config))pickFrame()
   else paintHome(config,true)
 }
 $('poster').onclick=$('enter').onclick=beginSession
+function paintCopies(){
+  const list=$('copyChoices')
+  if(!list.children.length){
+    for(let n=1;n<=5;n++){
+      const b=document.createElement('button')
+      b.type='button';b.setAttribute('role','radio');b.dataset.copies=String(n)
+      const count=document.createElement('strong');count.textContent=String(n)
+      const price=document.createElement('span');price.textContent=formatRupiah(boothPrices.print*n)
+      b.append(count,price)
+      b.onclick=()=>{draftCopies=n;paintCopies()}
+      list.append(b)
+    }
+  }
+  for(const b of list.children){
+    const n=Number(b.dataset.copies)
+    const active=n===draftCopies
+    b.setAttribute('aria-checked',String(active))
+    b.tabIndex=active?0:-1
+    b.lastChild.textContent=formatRupiah(boothPrices.print*n)
+  }
+  const total=formatRupiah(boothPrices.print*draftCopies)
+  $('copyBreakdown').textContent=draftCopies+' cop'+(draftCopies===1?'y':'ies')+' × '+formatRupiah(boothPrices.print)
+  $('copyTotal').textContent=total
+  $('copyConfirm').textContent='Continue · '+total
+}
+function openCopyPicker(){
+  draftCopies=1
+  paintCopies()
+  $('copyPicker').showModal()
+  $('copyChoices').querySelector('[aria-checked=true]')?.focus({preventScroll:true})
+}
+function confirmPrintDelivery(copies){
+  selectedCopies=copies
+  delivery='print'
+  if(config.fixed)pickFrame()
+  else paintHome(config,true)
+}
+$('copyConfirm').onclick=()=>{
+  if(!$('copyPicker').open)return
+  lastActive=Date.now()
+  const copies=draftCopies
+  $('copyPicker').close()
+  confirmPrintDelivery(copies)
+}
+$('copyPicker').onkeydown=e=>{
+  if(e.key>='1'&&e.key<='5'){
+    draftCopies=Number(e.key);paintCopies()
+    $('copyChoices').querySelector('[aria-checked=true]')?.focus({preventScroll:true})
+  }else if(e.key==='ArrowRight'||e.key==='ArrowUp'){
+    e.preventDefault();draftCopies=draftCopies>=5?1:draftCopies+1;paintCopies()
+    $('copyChoices').querySelector('[aria-checked=true]')?.focus({preventScroll:true})
+  }else if(e.key==='ArrowLeft'||e.key==='ArrowDown'){
+    e.preventDefault();draftCopies=draftCopies<=1?5:draftCopies-1;paintCopies()
+    $('copyChoices').querySelector('[aria-checked=true]')?.focus({preventScroll:true})
+  }else if(e.key==='Enter'&&e.target.closest('#copyChoices')){
+    e.preventDefault();$('copyConfirm').click()
+  }
+}
 function chooseDelivery(kind){
   if(page!=='home'||$('delivery').hidden||!hasDeliveryScreen(config)||previewing||studio)return
   if(kind!=='digital'&&!(kind==='print'&&config.allowPrint&&config.fixed!=='vstrip'))return
   lastActive=Date.now()
-  delivery=kind
+  if(kind==='print'){openCopyPicker();return}
+  delivery='digital'
+  selectedCopies=1
   if(config.fixed)pickFrame()
   else paintHome(config,true)
 }
@@ -183,6 +253,7 @@ $('changeDelivery').onclick=()=>{
 $('start').onclick=()=>{if(!document.querySelector('.welcome').hidden)pickFrame()}
 function start(design) {
   if(delivery==='digital'||layout==='vstrip')call('resetMedia',{digitalOnly:true})
+  else if(delivery==='print')call('resetMedia',{digitalOnly:false,copies:selectedCopies})
   submitted=false
   pickedBeforeCamera=!!design
   photos=[];edit=copyConfig(design||config);filter='Original';saved='';sessionDate=new Date()
@@ -565,7 +636,7 @@ async function printPreview(input,test=false) {
   makeSheet(input)
   fillSelect($('destination'),[['','System print dialog'],...printers.map(p=>[p,p])])
   $('destination').value=printers.includes(auto)?auto:''
-  $('copies').value='1'
+  $('copies').value=String(delivery==='print'?selectedCopies:1)
   $('printTitle').textContent=test?'Test print':'Print preview'
   $('paperHint').textContent=(input.width<input.height?'Two matching strips. ':'One landscape photo. ')+'Use 4 × 6 inch paper in portrait orientation.'
   $('printInfo').textContent=page==='review'&&!saved?'Printing saves this photo first.':''
@@ -576,7 +647,8 @@ async function printPreview(input,test=false) {
 }
 $('destination').onchange=()=>{
   const direct=!!$('destination').value
-  $('quantity').hidden=guest||!direct
+  $('copies').disabled=guest&&delivery==='print'
+  $('quantity').hidden=!direct||(guest&&delivery!=='print')
   label($('sendPrint'),'print',direct?'Print':'Open print dialog')
 }
 $('print').onclick=()=>printPreview($('result'))

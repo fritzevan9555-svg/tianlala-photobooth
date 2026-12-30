@@ -57,6 +57,7 @@
           </span>
           <strong>Print + QR</strong>
           <span class="delivery-copy" id="printDescription">Get a 4 × 6 print and a digital copy.</span>
+          <span class="delivery-price" id="printPrice">Rp25.000 / sheet</span>
           <span class="delivery-arrow" data-icon="arrow" aria-hidden="true"></span>
         </button>
         <button id="chooseDigital">
@@ -66,6 +67,7 @@
           </span>
           <strong>Digital only</strong>
           <span class="delivery-copy">Scan a QR code to save to your phone.</span>
+          <span class="delivery-price" id="digitalPrice">Rp5.000</span>
           <span class="delivery-arrow" data-icon="arrow" aria-hidden="true"></span>
         </button>
       </div>
@@ -349,6 +351,18 @@
     <div class="modal-foot"><button class="plain" data-close>Cancel</button><button class="primary" id="sendPrint" data-icon="print">Print</button></div>
   </dialog>
 
+  <dialog id="copyPicker" aria-labelledby="copyTitle" aria-describedby="copyHint">
+    <div class="modal-head"><h2 id="copyTitle">How many copies?</h2><button class="plain square" data-close data-icon="x" aria-label="Cancel"></button></div>
+    <div class="scroll copy-body">
+      <p class="hint" id="copyHint">Same photo session · 4 × 6 inch sheet per copy</p>
+      <div id="copyChoices" role="radiogroup" aria-label="Number of printed copies"></div>
+      <div class="copy-summary">
+        <span id="copyBreakdown">1 copy × Rp25.000</span>
+        <strong id="copyTotal">Rp25.000</strong>
+      </div>
+    </div>
+    <div class="modal-foot"><button class="plain" type="button" data-close>Cancel</button><button class="primary" type="button" id="copyConfirm">Continue · Rp25.000</button></div>
+  </dialog>
   <dialog id="confirm" class="small"><div class="scroll"><h2>Start over?</h2><p>Unsaved photos and clips will be discarded.</p></div><div class="modal-foot"><button class="plain" data-close>Keep editing</button><button class="primary" id="discardYes">Start over</button></div></dialog>
   <dialog id="legal"><div class="modal-head"><h2>Font licenses</h2><button class="plain square" data-close data-icon="x" aria-label="Close licenses"></button></div><pre class="scroll"></pre></dialog>
   <div id="toast" role="status" hidden></div>

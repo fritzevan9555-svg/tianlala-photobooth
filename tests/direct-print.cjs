@@ -86,6 +86,22 @@ test('a guest job has a named destination and exactly one sheet',async()=>{
   assert.equal(req.copies,1)
   assert.ok(req.usePrinterDefaultPageSize&&!req.pageSize)
 })
+test('a guest job enforces the exact selected copy count from 1 to 5 and resets to 1',async()=>{
+  const b=await booth()
+  await b.call('resetMedia',{digitalOnly:false,copies:3})
+  await assert.rejects(b.print(2))
+  await assert.rejects(b.print(4))
+  assert.equal(await b.print(3),true)
+  assert.equal(b.requests.length,1)
+  assert.equal(b.requests[0].copies,3)
+  await b.call('resetMedia')
+  await assert.rejects(b.print(3))
+  assert.equal(await b.print(1),true)
+  assert.equal(b.requests[1].copies,1)
+  await b.call('resetMedia',{digitalOnly:false,copies:9})
+  await assert.rejects(b.print(9))
+  assert.equal(await b.print(1),true)
+})
 test('repeated attempts during a hung driver lookup share one native request and recover',async()=>{
   const b=await booth()
   let lookups=0,finish
