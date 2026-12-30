@@ -48,7 +48,7 @@ function videoSession(surface,signal,seconds=edit?.duration||5,audio=true) {
     const cancel=()=>{stop();cleanup();reject(Error('Recording canceled.'))}
     try{
       const mimeType=types.find(t=>MediaRecorder.isTypeSupported(t))
-      if(!mimeType)throw Error('This PC cannot encode video.')
+      if(!mimeType)throw Error('This booth cannot encode video.')
       recording=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:3200000,audioBitsPerSecond:128000})
       recording.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}
       recording.onerror=()=>{cleanup();reject(Error('Video encoding failed. Please try again.'))}
@@ -81,7 +81,7 @@ function shotJPEG(image,limit=Infinity,quality=.94){
 // replaces that canvas and its burst together, including during a retry.
 let liveShots=new WeakMap()
 const liveCount=15,frameMs=100,gifWidth=960
-// Includes headroom for all ten ZIP entries and the encrypted envelope.
+// Includes headroom for up to fourteen ZIP entries and the encrypted envelope.
 const albumBudget=16*1024*1024-2048
 let gifSession=new AbortController()
 let preparedLive=null
@@ -98,7 +98,7 @@ function prepareLive(shots){
   job.catch(()=>{if(preparedLive?.job===job)preparedLive=null})
   return job
 }
-function encodeLoop(photos,width=gifWidth,maxBytes=albumBudget,signal=gifSession.signal){
+function encodeLoop(photos,width=gifWidth,maxBytes=albumBudget,signal=gifSession.signal,strip=false){
   return new Promise((resolve,reject)=>{
     if(signal.aborted||maxBytes<=0)return reject(Error('GIF unavailable.'))
     const worker=new Worker('gif-worker.js')
@@ -114,7 +114,7 @@ function encodeLoop(photos,width=gifWidth,maxBytes=albumBudget,signal=gifSession
     signal.addEventListener('abort',cancel,{once:true})
     worker.onmessage=({data})=>finish(data,data.error)
     worker.onerror=e=>finish(null,e.message||'GIF encoding failed.')
-    try{worker.postMessage({photos,width,maxBytes})}
+    try{worker.postMessage({photos,width,maxBytes,strip})}
     catch(e){finish(null,e.message)}
   })
 }
@@ -225,10 +225,23 @@ function fitAlbumPhotos(album,shots,bytes){
     bytes-=Math.ceil(best.length*.75)
   }
 }
+// Match the three accepted bursts by shutter time. Render the final design
+// only at save, so edits made after the background clips started are included.
+async function stripLoop(shots,design,look,date,valid,maxBytes){
+  const bursts=shots.map(s=>liveShots.get(s)),signal=gifSession.signal
+  const frames=[],sheet=makeCanvas(1,1),width=432
+  for(let i=0;i<liveCount;i++){
+    const row=await Promise.all(bursts.map(b=>decodeImage(b[i])))
+    if(signal.aborted||!valid())throw Error('Session ended.')
+    compose(sheet,row,'vstrip',design,look,date)
+    frames.push(shotJPEG(sheet,width*3,.95))
+  }
+  return encodeLoop(frames,width,maxBytes,signal,true)
+}
 async function fitLiveAlbum(live,album,uri,shots,valid){
   const total=live.gifs.reduce((sum,bytes)=>sum+bytes.length,0)
-  const available=()=>albumBudget-live.video.length-Math.ceil((uri.length+album.stills.reduce((n,s)=>n+s.length,0))*.75)
-  const remaining=albumBudget-live.video.length-Math.ceil(uri.length*.75)
+  const remaining=albumBudget-live.video.length-Math.ceil(uri.length*.75)-(live.strip?.length||0)
+  const available=()=>remaining-album.stills.reduce((n,s)=>n+Math.ceil(s.length*.75),0)
   // Keep space for both stills and GIFs in 6-shot albums so the photo budget never goes negative.
   const reserve=Math.max(0,Math.min(total,shots.length*2100000,Math.floor(remaining*.72)))
   fitAlbumPhotos(album,shots,Math.max(0,remaining-reserve))
@@ -411,7 +424,7 @@ function testQRHint(){
   const mode=$('shareMode').value
   $('testQR').disabled=mode==='off'
   $('testQRHint').textContent=mode==='off'?'Choose a sharing mode to test a code.':
-    mode==='online'&&!pairedForTest?'Pair this PC to test mobile data.':
+    mode==='online'&&!pairedForTest?'Pair this booth to test mobile data.':
     mode==='online'||mode==='auto'&&pairedForTest?'Send a test card over mobile data. No guest files are used.':
     'Test on the booth network with a sample image.'
 }
@@ -420,8 +433,8 @@ async function sharingSettings(){
   const state=await call('shareStatus')
   pairedForTest=state.online||state.automatic
   testQRHint()
-  $('pairState').textContent=state.online?'Paired on this PC. Files are encrypted before upload.':
-    state.automatic?'Tianlala Serpong · Ready for automatic setup. Test QR or the first mobile download connects this PC.':
+  $('pairState').textContent=state.online?'Paired on this booth. Files are encrypted before upload.':
+    state.automatic?'Tianlala Serpong · Ready for automatic setup. Test QR or the first mobile download connects this booth.':
     state.canActivate?'Unpaired. Enable automatic setup to use mobile downloads.':
     'Unpaired. Load a .boothlink under Advanced to use mobile data, or choose Booth Wi-Fi only.'
   $('unpairBooth').hidden=!pairedForTest
@@ -455,6 +468,11 @@ function clearTransfer(){
   activeLink=null
 }
 $('transfer').onclose=closeTransfer
+$('qrRestart').onclick=()=>{
+  $('transfer').close()
+  if(saved)goHome()
+  else $('confirm').showModal()
+}
 $('qrDone').onclick=()=>{
   $('transfer').close()
   if(page!=='detail')goHome()
@@ -466,7 +484,7 @@ async function offerDownload(sample=false){
   const ticket=++transferId
   const valid=()=>modal.open&&ticket===transferId&&page===from
   $('transferTitle').textContent=sample?'Test QR':'Save to phone'
-  $('qrDone').hidden=true;$('qrImage').hidden=true
+  $('qrDone').hidden=$('qrRestart').hidden=true;$('qrImage').hidden=true
   $('qrStatus').textContent=sample?'Preparing a test image…':'Saving your file…'
   $('qrTime').textContent='Please keep this screen open.'
   $('qrBack').disabled=true
@@ -547,19 +565,20 @@ async function offerDownload(sample=false){
         clearInterval(expiryTimer)
         $('qrImage').hidden=true
         $('qrStatus').textContent='This code has expired.'
-        $('qrTime').textContent=sample?'Go back and choose Test QR again.':'Go back and choose Save to phone for a new code.'
+        $('qrTime').textContent=sample?'Go back and choose Test QR again.':'Go back and request a new QR code.'
       }else $('qrTime').textContent='Link expires in '+qrDuration(n)+' · Keep this code private.'
     }
     expiryTimer=setInterval(tick,1000);tick()
   }catch(e){
     failed=true
     if(!valid())return
+    $('qrRestart').hidden=sample||from!=='review'||!$('save').hidden
     call('cancelShare')
     $('qrImage').hidden=true
     $('qrImage').removeAttribute('src')
     $('transferTitle').textContent=sample?'Test QR':'Save to phone'
     $('qrStatus').textContent=e.message.replace(/^.*?Error: /,'')
-    $('qrTime').textContent=sample?'Check the selected sharing mode and connection, then try again.':saved||from==='detail'?'Your file is saved on this PC. Go back and try again for a new code.':'Go back and try saving again.'
+    $('qrTime').textContent=sample?'Check the selected sharing mode and connection, then try again.':saved||from==='detail'?'Your file is saved on this booth. Go back and try again for a new code.':'Go back and try saving again.'
   }finally{
     if(valid()){
       $('qrBack').disabled=false;modal.querySelector('[data-close]').disabled=false

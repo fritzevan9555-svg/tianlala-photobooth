@@ -22,6 +22,11 @@ function openAlbum(bytes){
     p=offset+n
   }
   if(!names.has('Booth.jpg')||v.getUint32(p,true)!==0x02014b50)throw Error('Incomplete album')
+  const loop=files.find(item=>item.file.name==='Loop.gif')
+  if(loop&&names.has('Live-03.gif')){
+    loop.label='Strip GIF'
+    files.find(item=>item.file.name==='Booth.jpg').label='Photo strip'
+  }
   return files
 }
 function makeItem(bytes,name,ext,label){
@@ -154,6 +159,7 @@ async function load() {
         b.type='button';b.setAttribute('aria-label',label);b.title=label
         if(kind==='photo'){
           const img=new Image();img.alt='';img.src=url;b.append(img)
+          if(label==='Photo strip'){b.className='strip';b.append(label)}
         }else b.textContent=label
         b.onclick=()=>show(items,index)
         return b

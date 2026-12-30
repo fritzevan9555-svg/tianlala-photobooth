@@ -59,7 +59,7 @@ async function run(){
     await click('#sounds')
     await click('#saveSettings')
     await click('#enter')
-    await click('#chooseDigital')
+    await click('#choosePrint')
     await click('#start')
     await p.waitForSelector('#themePicker')
     assert(await p.evaluate(()=>!liveStream&&studio.beforeCamera&&studio.shots===demoShots))

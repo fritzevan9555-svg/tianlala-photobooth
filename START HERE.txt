@@ -1,10 +1,26 @@
-TIANLALA PHOTOBOOTH  /  FLASHBOX 1.4.9
-Windows x64  •  Operator guide
+TIANLALA PHOTOBOOTH  /  FLASHBOX 1.4.10
+Windows x64 and macOS  •  Operator guide
+
+MAC INSTALLATION
+
+   Use About This Mac to check the chip. Choose Flashbox-Mac-Apple-Silicon.dmg
+   for Apple silicon or Flashbox-Mac-Intel.dmg for an Intel processor.
+   Verify SHA256.txt, open the disk image, drag Flashbox to Applications and
+   eject the image. Launch the app from Applications. This Mac build has an
+   ad hoc signature and is not Apple-notarized. macOS may block it. Follow
+   your organization's software policy.
+
+   Set a six-digit operator PIN, then use the lock on the welcome screen.
+   Allow camera access for photos. Choose your printer in Printers & Scanners
+   and set a 4 × 6 inch or 100 × 148 mm default for direct prints.
+   If Flashbox cannot verify the queue or size, use the system print dialog
+   in operator mode. For guest sessions, use Digital only until you have
+   tested your equipment. Skip the Windows setup instructions below.
 
 GET STARTED
 
    On first launch, enter your own six-digit operator PIN twice. Do this
-   before letting guests use the booth. Keep a private copy. Each Windows
+   before letting guests use the booth. Keep a private copy. Each user
    profile has its own PIN. There is no factory code. The booth starts in
    locked fullscreen after setup. Tap the lock on the welcome screen and
    enter your PIN to use Gallery, Settings or Exit full screen.
@@ -28,12 +44,13 @@ GET STARTED
    Click Test print, inspect the preview, then confirm Print for one real sheet.
    The separate Windows print dialog is available to an operator.
 
-4. Tap Click to Start and choose Print + QR or Digital only. Both give you
-   a QR download through Save to phone. Print + QR also offers a 4 × 6 print
-   after review. Select 6-Grid, 4-Grid or Single. Tap Choose a frame,
+4. Tap Click to Start and choose Print + QR or Digital only. Choose 6-Grid,
+   4-Grid or Single, or try Strip in a digital session. Tap Choose a frame,
    preview the frame, then tap Open camera and Take photos.
    The countdown runs once per shot. Choose Stickers & more, change the frame or tap
-   one thumbnail to retake. Save & finish writes the final JPEG. Print saves a
+   one thumbnail to retake. For Digital only, tap the gold Save to phone
+   button. Scan the code, wait for the album to load, then tap Finish.
+   Print + QR also offers a 4 × 6 print and Save to phone. Print saves a
    copy first. Open Gallery to reprint, offer a new QR code or open the folder.
    If guest editing is disabled, the booth uses the event frame directly.
 
@@ -91,7 +108,8 @@ Settings > Frames > Templates & stickers
    the two built-in stickers on a new frame. Choose Decoration > None to turn
    off repeated borders. The frame and its colors apply to all photo formats.
 
-   Under Stickers, choose from 64 illustrations in eight collections. Add up
+   Under Stickers, use the collection arrows or swipe across the names to
+   browse 128 stickers in 16 collections. Tap a name to see its designs. Add up
    to 20 per design. Drag a sticker or select it and tap where you want it.
    Use + and − to resize. Use the curved arrows to rotate. The overlapping
    squares duplicate the selected sticker. Use Remove to delete it or Undo
@@ -140,7 +158,9 @@ Save to phone
    Local booth Wi-Fi links last 15 minutes. Anyone with a working link can
    select individual files or download the whole ZIP. Keep the code private.
    New albums include the finished layout, unframed pictures, one GIF per
-   photo and one combined video. Clips are prepared on this PC during review.
+   photo and one combined video. In Digital only > Strip, tap Strip GIF
+   for a ninth file (Loop.gif). All three panels move together in the final
+   design. Download all 9 files includes this loop. Older albums are unchanged.
    On a connected booth, scan as soon as the code appears. Leave the phone
    page open and the album loads automatically when the upload finishes.
    Older saves and items saved with sharing off may
@@ -181,7 +201,7 @@ path in Settings > Booth. The app stores finished JPEGs, GIFs, videos and
 clip thumbnails in .previews. When sharing is enabled, .albums contains
 unencrypted ZIPs with the separate pictures and media. Include both folders
 when managing retention or removing a session. Save & finish and Print stay local.
-Save to phone can upload an encrypted copy when mobile sharing is configured.
+Save to phone uploads an encrypted copy in mobile mode.
 Windows backup or folder redirection may independently sync your Pictures
 folder. There is no automatic cleanup of local originals or thumbnails.
 Plan offload and deletion of both according to your event's retention policy.

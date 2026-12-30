@@ -3,7 +3,7 @@ const fs=require('node:fs/promises')
 const path=require('node:path')
 const {randomUUID}=require('node:crypto')
 const {within}=require('./health.cjs')
-const held='A previous print is unconfirmed. Ask the operator to check the Windows queue and Settings → Devices.'
+const held='A previous print is unconfirmed. Ask the operator to check the print queue and Settings → Devices.'
 // A crash between the Windows handoff and the callback is ambiguous. Persist
 // intent before dispatch. Never replay a job or release it on a late callback.
 class PrintGuard {
@@ -29,7 +29,7 @@ class PrintGuard {
     try{
       const record=await this.pending()
       if(!record||record.id!==id)throw Error('Print status changed. Refresh Devices.')
-      if(record.printer&&await queued(record.printer)!==0)throw Error('Check the Windows print queue and wait for it to clear.')
+      if(record.printer&&await queued(record.printer)!==0)throw Error('Check the print queue and wait for it to clear.')
       await fs.unlink(this.file)
     }finally{this.busy=false}
   }
@@ -57,7 +57,7 @@ class PrintGuard {
       const invalid=/^invalid printer settings\.?$/i.test(reason)
       if(!ok&&!canceled&&!invalid)throw Error(held)
       try{await fs.unlink(this.file)}catch{throw Error(held)}
-      if(!ok&&invalid)throw Error('Invalid printer settings. Check paper size and Windows Printing Preferences.')
+      if(!ok&&invalid)throw Error('Invalid printer settings. Check paper size and printer preferences.')
       return !!ok
     }finally{this.busy=false}
   }

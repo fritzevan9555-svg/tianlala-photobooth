@@ -82,8 +82,23 @@
   #designer[data-tool=stickers] #themeGallery{grid-template-columns:repeat(4,minmax(0,1fr))}
   #designer[data-tool=stickers] #themeGallery img{width:70px}
 }
+.collection-picker .square{border-radius:50%;border:1px solid #cfb9a6;background:white;color:var(--accent);width:44px}
+#designer[data-tool=stickers] .collection-picker{
+  display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;container-type:inline-size;
+}
+#designer[data-tool=stickers] #artGroups{
+  display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,44px);
+  grid-auto-columns:calc((100% - 21px)/4);overflow-x:auto;scrollbar-width:none;
+  scroll-snap-type:x mandatory;overscroll-behavior-x:contain;
+}
+#designer[data-tool=stickers] #artGroups button{
+  padding:0 3px;min-width:0;line-height:1.05;scroll-snap-align:start;outline-offset:-3px;
+}
+@container(max-width:485px){
+  #designer[data-tool=stickers] #artGroups{grid-auto-columns:calc((100% - 14px)/3)}
+}
 @media(max-height:610px){
-  #designer[data-tool=stickers] #artGroups{flex-wrap:nowrap;overflow:auto;scrollbar-width:thin}
+  #designer[data-tool=stickers] #artGroups{grid-template-rows:44px}
   #artGroups button{flex:none}
   #themePicker .modal-head{padding:4px 16px}
   #themePicker .modal-head h2{font-size:22px}

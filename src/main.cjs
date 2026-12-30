@@ -12,6 +12,8 @@ const {preflight,summarize}=require('./preflight.cjs')
 const {PrintGuard}=require('./print-guard.cjs')
 const albums=require('./album.cjs')
 const testing = process.argv.includes('--self-test')
+const mac=process.platform==='darwin'
+const {inspectMac}=require('./mac-printer.cjs')
 // Keep automated tests independent of this PC's installed devices. The
 // renderer still uses the same settings, queue and print preview controls.
 const simulated=testing?{
@@ -27,7 +29,7 @@ if (testing) {
 }
 app.setAppUserModelId('Flashbox.PhotoBooth')
 const library = path.join(testing ? testDir : app.getPath('pictures'), 'Flashbox')
-const installedPath=path.join(testing?testDir:process.env.LOCALAPPDATA,'Programs','Flashbox')
+const installedPath=mac?'/Applications/Flashbox.app/Contents/MacOS':path.join(testing?testDir:process.env.LOCALAPPDATA,'Programs','Flashbox')
 const installed=path.relative(path.dirname(process.execPath),installedPath)===''
 const index = path.join(__dirname, 'assets', 'index.html')
 const filePattern = /^Flashbox-\d{8}-\d{6}-[a-f0-9]{8}\.(jpg|gif|mp4|webm)$/
@@ -47,7 +49,10 @@ function resetMedia(blockPrint=false){
   downloads.cancel()
   currentFiles.clear()
 }
-const links = new Map([
+const links = new Map(mac?[
+  ['cameraSettings','x-apple.systempreferences:com.apple.preference.security?Privacy_Camera'],
+  ['printerSettings','x-apple.systempreferences:com.apple.Print-Scan-Settings.extension']
+]:[
   ['cameraSettings','ms-settings:privacy-webcam'],['printerSettings','ms-settings:printers'],
   ['updates','ms-settings:windowsupdate-optionalupdates'],
   ['canonDriver','https://asia.canon/en/support/0100770207?model=SELPHY+CP1000']
@@ -187,9 +192,10 @@ async function printers() {
     const task=wc.getPrintersAsync().finally(()=>pendingLists.delete(wc))
     pendingLists.set(wc,task)
   }
-  return (await within(pendingLists.get(wc),8000,'Windows printer list timed out.')).map(p=>p.name)
+  return (await within(pendingLists.get(wc),8000,'Printer list timed out.')).map(p=>p.name)
 }
 async function install() {
+  if(mac)throw Error('Drag Flashbox from the disk image to Applications.')
   const raw = require('original-fs').promises
   const dest = installedPath
   const shortcut = path.join(testing ? testDir : app.getPath('desktop'),'Flashbox.lnk')
@@ -234,8 +240,13 @@ async function printSheet({printer,copies,test}) {
   const current=()=>sessionId===mediaSession&&operator===!restricted()&&!win.isDestroyed()
   printing = true
   try {
-    if (printer && !(await printers()).includes(printer)) throw Error('Printer unavailable. Try the Windows print dialog.')
-    if (printer&&!testing) {
+    if (printer && !(await printers()).includes(printer)) throw Error('Printer unavailable. Try the system print dialog.')
+    let macPaper
+    if (printer&&!testing&&mac){
+      const report=await inspectMac(printer)
+      if(report.printError)throw Error(report.printError)
+      macPaper=report.pageSize
+    }else if (printer&&!testing) {
       const {printError}=await preflight(printer,copies)
       if(printError)throw Error(printError)
       // The driver can take seconds to respond. Check the queue again at handoff.
@@ -247,7 +258,8 @@ async function printSheet({printer,copies,test}) {
     const options = {silent:!!printer, copies, color:true, printBackground:true, margins:{marginType:'none'}, landscape:false}
     if (printer) {
       options.deviceName = printer
-      options.usePrinterDefaultPageSize = true
+      if(macPaper)options.pageSize=macPaper
+      else options.usePrinterDefaultPageSize = true
     } else options.pageSize = {width:101600,height:152400}
     return await printGuard.submit({printer,copies},done=>{
       if(testing){
@@ -270,12 +282,18 @@ async function resolvePrint(id) {
   if(!record||id!==record.id)throw Error('Print status changed. Refresh Devices.')
   if(!testing){
     const {response}=await dialog.showMessageBox(win,{type:'warning',buttons:['Keep paused','Resume printing'],defaultId:0,cancelId:0,
-      message:'Have you checked the printer and Windows queue?',
+      message:'Have you checked the printer and print queue?',
       detail:'Check the output and any waiting jobs for '+(record.printer||'the previous print')+'. Resuming never sends another copy.'})
     if(response!==1)return false
   }
   if(restricted()||printing)throw Error('Unlock operator controls and wait for printing to finish.')
   await printGuard.resolve(id,async name=>{
+    if(mac&&!testing){
+      if(!(await printers()).includes(name))return 0
+      const {jobs}=await inspectMac(name)
+      if(!Number.isInteger(jobs))throw Error('Could not check the print queue.')
+      return jobs
+    }
     const data=await readQueues(name)
     if(!Array.isArray(data?.queues))throw Error('Windows could not check the print queue.')
     const queue=data.queues.find(p=>p.Name===name)
@@ -297,7 +315,7 @@ async function request(event, command, value) {
       if(value.action==='create'||value.action==='kiosk')applyKiosk()
       return result
     }
-    case 'init': return {library, operator:access?access.info():null, fullscreen:win.isFullScreen(), installed,
+    case 'init': return {library, operator:access?access.info():null, fullscreen:win.isFullScreen(), installed,mac,
       login:installed&&!testing&&app.getLoginItemSettings().openAtLogin}
     case 'login': {
       if(!installed||testing||typeof value!=='boolean')throw Error('Choose this option from the installed app.')
@@ -323,7 +341,7 @@ async function request(event, command, value) {
     case 'unpair':{
       if(testing)return
       const result=await dialog.showMessageBox(win,{type:'question',buttons:['Disconnect','Cancel'],cancelId:1,
-        message:'Disconnect mobile downloads on this PC?',detail:'Automatic setup stays off until you enable it in Sharing.'})
+        message:'Disconnect mobile downloads on this booth?',detail:'Automatic setup stays off until you enable it in Sharing.'})
       if(result.response===0&&!restricted())await downloads.disconnect()
       return
     }
@@ -354,8 +372,12 @@ async function request(event, command, value) {
     case 'pendingPrint':return printGuard.pending()
     case 'resolvePrint':return resolvePrint(value)
     case 'guide': return catalog.map(({model,help,type,brand,route,source})=>({model,help,type,brand,route,source}))
-    case 'preflight': return testing?summarize(simulated,value,simulated):preflight(value)
-    case 'check': return inspectPrinter(await readQueues(value),value)
+    case 'preflight': return testing?summarize(simulated,value,simulated):mac?inspectMac(value):preflight(value)
+    case 'check': {
+      if(!mac||testing)return inspectPrinter(await readQueues(value),value)
+      const {jobs,printError}=await inspectMac(value)
+      return printError?{error:printError}:{jobs}
+    }
     case 'export': {
       if (typeof value!=='string'||Buffer.byteLength(value)>48*1024*1024) throw Error('Use smaller artwork before exporting.')
       const file=testing?path.join(testDir,'design.flashbox'):
@@ -412,7 +434,7 @@ app.whenReady().then(async () => {
     if(!access?.kiosk)return
     const key=input.key.toLowerCase()
     if(['f5','f12'].includes(key)||input.control&&['r','w','p','o','n'].includes(key)||
-       input.alt&&['f4',' ','escape'].includes(key))event.preventDefault()
+       input.meta&&['q','w','r','p','o','n'].includes(key)||input.alt&&['f4',' ','escape'].includes(key))event.preventDefault()
   })
   win.on('leave-full-screen',()=>{
     if(access?.kiosk&&!closing&&!quitting){

@@ -20,7 +20,7 @@ function openEditor(tab,operator,initialDesign=null){
   data.stickers[kind]??=[]
   const sample=operator||beforeCamera
   studio={operator,beforeCamera,kind,data,shots:sample?demoShots:photos,look:sample?'Original':filter,date:sample?new Date():sessionDate,
-    base:makeCanvas(1,1),index:data.stickers[kind].length-1,history:[],tab:null,stickerGroup:0,frameGroup:-1}
+    base:makeCanvas(1,1),index:data.stickers[kind].length-1,history:[],tab:null,stickerGroup:stickerOrder[0],frameGroup:-1}
   $('pickerTitle').textContent=beforeCamera?'Choose a frame':'Design your '+({vstrip:'strip',strip:'6-photo grid',grid:'4-photo grid',single:'photo'})[kind]
   $('themePicker').classList.toggle('before-camera',beforeCamera)
   $('frameBack').hidden=$('currentFrame').hidden=!beforeCamera
@@ -212,6 +212,20 @@ $('artPreview').onkeydown=e=>{
     e.preventDefault();studio.index=(studio.index+1)%placed().length;paintArtwork()
   }
 }
+function collectionArrows(){
+  if(studio?.tab!=='stickers')return
+  const el=$('artGroups')
+  $('prevCollections').disabled=el.scrollLeft<1
+  $('nextCollections').disabled=el.scrollLeft+el.clientWidth>=el.scrollWidth-1
+}
+function pageCollections(direction){
+  const el=$('artGroups')
+  el.scrollBy({left:direction*(el.clientWidth+7)})
+}
+$('prevCollections').onclick=()=>pageCollections(-1)
+$('nextCollections').onclick=()=>pageCollections(1)
+$('artGroups').onscroll=collectionArrows
+new ResizeObserver(collectionArrows).observe($('artGroups'))
 function switchTool(tab){
   studio.tab=tab
   $('designer').dataset.tool=tab
@@ -219,7 +233,8 @@ function switchTool(tab){
   $('artControls').hidden=tab==='templates'
   $('showAccents').hidden=tab!=='frames'||studio.beforeCamera
   for(const el of all('#artTabs button'))el.setAttribute('aria-pressed',String(el.dataset.tool===tab))
-  const groups=tab==='stickers'?stickerGroups.map((g,i)=>[g[0],i]):
+  $('prevCollections').hidden=$('nextCollections').hidden=tab!=='stickers'
+  const groups=tab==='stickers'?stickerOrder.map(i=>[stickerGroups[i][0],i]):
     [['All '+themes.length,-1],...frameCollections.map((name,i)=>[name,i]).sort((a,b)=>Number(a[1]<7)-Number(b[1]<7))]
   const key=tab==='stickers'?'stickerGroup':'frameGroup'
   $('artGroups').replaceChildren(...groups.map(([name,value])=>{
@@ -231,6 +246,10 @@ function switchTool(tab){
     b.setAttribute('aria-pressed',String(studio[key]===value))
     return b
   }))
+  if(tab==='stickers'){
+    $('artGroups').querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'})
+    collectionArrows()
+  }
   renderChoices()
   paintArtwork()
 }

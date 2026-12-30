@@ -24,6 +24,19 @@ The MSI build uses the checksum-pinned [WiX Toolset 3.14.1 binaries](https://git
 
 To check a release download in PowerShell, compare the full result of `Get-FileHash .\Flashbox-Setup.msi -Algorithm SHA256` with the matching line of SHA256.txt. The installer is unsigned. A checksum checks file contents and does not identify the publisher.
 
+## Build a Mac disk image
+
+Run these commands on each Mac architecture you want to ship. Use Node 24 and the macOS command line tools. The script checks the pinned Electron archive, builds a native app, signs it ad hoc, then verifies and mounts the DMG. It opens the mounted copy with a temporary profile, builds a Strip album and simulates printing to a PDF.
+
+~~~sh
+npm ci --ignore-scripts
+mkdir -p .build
+node node_modules/@electron/asar/bin/asar.mjs pack src .build/app.asar
+node installer/mac.mjs
+~~~
+
+For official releases, the **Mac disk images** workflow takes the draft release ID and verified Windows ZIP SHA-256. Run it from the same main commit as the draft. Each runner reuses the verified `app.asar`, checks the mounted copy byte for byte and uploads its tested image to the draft. Verify all four package hashes and attach SHA256.txt before publication. The workflow does not publish the release. The images have no Apple Developer ID signature or notarization.
+
 ## Run the checks
 
 Build first. Run tests sequentially from the project root. They share output locations. The media test requires `ffprobe` on PATH and a Playwright Chromium headless shell. Set `FLASHBOX_TEST_BROWSER` to its executable path if needed. The GIF quality test uses `ffmpeg` to decode a moving resolution chart and checks that a high-motion grid fits in one QR album.

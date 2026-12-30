@@ -259,7 +259,7 @@
           </div>
           <h3>Booth Wi-Fi</h3>
           <div class="row pair"><label>Network adapter<select id="adapter"></select></label><label>Wi-Fi name for guests<input id="ssid" maxlength="32" placeholder="Optional"></label></div>
-          <p class="hint">Use a trusted network that lets phones reach this PC. Local transfers use HTTP.</p>
+          <p class="hint">Use a trusted network that lets phones reach this booth. Local transfers use HTTP.</p>
         </div>
         <div id="boothTab" class="panel" hidden>
           <div class="delivery-setting">
@@ -268,7 +268,7 @@
           </div>
           <h3>Photos folder</h3><p class="hint" id="folderPath"></p>
           <label class="check">Locked fullscreen for guests<input type="checkbox" id="guest"></label>
-          <p class="hint">Keeps the screen awake and opens full screen on launch. Tap the lock or press <b>Ctrl + Shift + G</b> on the welcome screen and enter your PIN to leave. Windows shortcuts can still switch apps.</p>
+          <p class="hint">Keeps the screen awake and opens full screen on launch. Tap the lock or press <b>Ctrl + Shift + G</b> on the welcome screen and enter your PIN to leave. System shortcuts can still switch apps.</p>
           <button type="button" id="changePin" class="secondary" data-icon="lock">Change operator PIN</button>
           <label>Reset inactive guest sessions after<select id="idleSeconds"><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option></select></label>
           <p class="hint">Guests see a warning before the screen resets. Unsaved photos are discarded.</p>
@@ -276,11 +276,11 @@
           <h3>Copy your design to another booth</h3>
           <div class="row"><button class="secondary" type="button" id="designSave" data-icon="save">Export design</button><button class="secondary" type="button" id="designOpen" data-icon="upload">Import design</button></div>
           <input type="file" id="designFile" accept=".flashbox" hidden>
-          <p class="hint">Includes the welcome screen, frames, artwork and timer. Each PC keeps its own device choices, guest mode and gallery.</p>
+          <p class="hint">Includes the welcome screen, frames, artwork and timer. Each booth keeps its own device choices, guest mode and gallery.</p>
           <div class="row"><button type="button" class="secondary" id="logs">Show error log</button><span class="hint" id="diskSpace"></span></div>
           <div class="row"><button type="button" class="secondary" id="install">Install on this PC</button><button type="button" class="plain" id="licenses">Font licenses</button></div>
           <p id="installInfo" class="hint">Copies Flashbox to your user account and adds a desktop shortcut.</p>
-          <label class="check" id="loginRow" hidden>Launch Flashbox when I sign in to Windows<input type="checkbox" id="onLogin"></label>
+          <label class="check" id="loginRow" hidden>Launch Flashbox when I sign in<input type="checkbox" id="onLogin"></label>
         </div>
       </div>
       <div class="modal-foot"><button class="plain" type="button" data-close>Cancel</button><button type="submit" id="saveSettings" class="primary">Save settings</button></div>
@@ -294,7 +294,7 @@
       <img id="qrImage" alt="Scan this code with your phone camera" hidden>
       <p class="hint" id="qrTime"></p>
     </div>
-    <div class="modal-foot"><button class="plain" data-close id="qrBack">Back</button><button class="primary" id="qrDone" data-icon="check" hidden>Finish</button></div>
+    <div class="modal-foot"><button class="plain" data-close id="qrBack">Back</button><button class="secondary" id="qrRestart" data-icon="again" hidden>Start over</button><button class="primary" id="qrDone" data-icon="check" hidden>Finish</button></div>
   </dialog>
   <dialog id="themePicker" aria-labelledby="pickerTitle">
     <div class="modal-head"><h2 id="pickerTitle">Personalize</h2><button class="plain square" data-close data-icon="x" aria-label="Cancel changes"></button></div>
@@ -309,7 +309,11 @@
           <button data-tool="frames" data-icon="gallery">Frames</button>
         </div>
         <div id="artControls">
-          <div id="artGroups" role="group" aria-label="Collection"></div>
+          <div class="collection-picker">
+            <button id="prevCollections" class="square" aria-label="Previous sticker collections" data-icon="back" hidden></button>
+            <div id="artGroups" role="group" aria-label="Collection"></div>
+            <button id="nextCollections" class="square" aria-label="More sticker collections" data-icon="arrow" hidden></button>
+          </div>
           <label id="showAccents" class="check">Illustrated accents<input type="checkbox" id="enableArt"></label>
         </div>
         <div class="scroll" id="themeGallery" aria-label="Design choices"></div>

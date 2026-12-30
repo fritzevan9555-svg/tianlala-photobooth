@@ -114,7 +114,7 @@ class Downloads {
     this.reset()
   }
   async persist(pair){
-    if(!this.safeStorage.isEncryptionAvailable())throw Error('Windows credential storage unavailable.')
+    if(!this.safeStorage.isEncryptionAvailable())throw Error('System credential storage unavailable.')
     const tmp=this.connection+'.tmp'
     await fs.writeFile(tmp,this.safeStorage.encryptString(JSON.stringify(pair)),{flush:true})
     await fs.rename(tmp,this.connection)

@@ -79,11 +79,19 @@ function build(primary,ext,album){
   items['Booth.jpg']=ext==='jpg'?primary:picture(album.booth)
   stills.forEach((s,i)=>{items['Photo-0'+(i+1)+'.jpg']=picture(s)})
   if(ext==='jpg'&&album.live){
-    const {gifs,video,format}=album.live
+    const {gifs,video,format,strip}=album.live
     if(!Array.isArray(gifs)||gifs.length!==stills.length||!['mp4','webm'].includes(format)||
       !(video instanceof Uint8Array)||!gifs.every(g=>g instanceof Uint8Array))throw Error('Invalid live album.')
     gifs.forEach((g,i)=>{items['Live-0'+(i+1)+'.gif']=Buffer.from(g)})
     items['Video.'+format]=Buffer.from(video)
+    if(strip!==undefined){
+      if(stills.length!==3||!(strip instanceof Uint8Array))throw Error('Invalid strip animation.')
+      // This filename is also recognized by older phone viewers.
+      const loop=Buffer.from(strip)
+      validate('Loop.gif',loop)
+      if(!loop.readUInt16LE(6)||loop.readUInt16LE(6)*3!==loop.readUInt16LE(8))throw Error('Invalid strip shape.')
+      items['Loop.gif']=loop
+    }
   }
   if(ext!=='jpg')Object.assign(items,clips(ext==='gif'?{gif:primary,video:album.video,format:album.format}:{gif:album.gif,video:primary,format:ext}))
   return pack(items)

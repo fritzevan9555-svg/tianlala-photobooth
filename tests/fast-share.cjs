@@ -37,7 +37,8 @@ async function main(){
       guest=false;await call('guest',false)
       config={...copyConfig(defaults),sounds:false,sampleMode:true}
       if(config.shareMode!=='online')throw Error('Expected the mobile-only default')
-      goHome();edit=copyConfig(config);layout='grid';sessionDate=new Date()
+      goHome();$('enter').click();$('chooseDigital').click()
+      edit=copyConfig(config);layout='grid';sessionDate=new Date()
       for(let i=0;i<4;i++){
         const c=sample(i)
         photos.push(c)
@@ -48,11 +49,14 @@ async function main(){
     await w.waitForTimeout(Number(process.env.REVIEW_MS||0))
     assert.deepEqual(await a.evaluate(()=>global.posts),[])
     const start=Date.now()
-    await w.evaluate(()=>{void offerDownload()})
+    assert.deepEqual(await w.locator('#review .actions button:visible').evaluateAll(nodes=>nodes.map(n=>n.id)),['sharePhoto'])
+    assert.equal(await w.textContent('#sharePhoto'),'Save to phone')
+    await w.click('#sharePhoto')
     await w.waitForFunction(()=>!$('qrImage').hidden||!$('qrBack').disabled&&$('qrTime').textContent.includes('saved on'))
     const scan=Date.now()-start
     const state=await w.evaluate(()=>({qr:$('qrImage').src,status:$('qrStatus').textContent,waiting:$('qrDone').hidden}))
     assert(state.qr,state.status)
+    assert(await w.evaluate(()=>$('save').hidden&&$('qrRestart').hidden&&getComputedStyle($('qrImage')).boxShadow!=='none'))
     const url=await decode(w,state.qr)
     assert.equal(new URL(url).origin,origin)
     await phone.goto(url)
@@ -83,6 +87,7 @@ async function main(){
       console.log('PASS automatic phone recovery after connection reset and HTTP 503')
       await w.click('#qrBack')
       await w.waitForFunction(()=>!$('qrImage').hasAttribute('src'))
+      assert(await w.isHidden('#save'))
       await w.evaluate(()=>offerDownload())
       assert.equal(await w.evaluate(()=>$('qrImage').src),state.qr)
       assert.deepEqual(await a.evaluate(()=>global.posts),['/reserve','/upload'])

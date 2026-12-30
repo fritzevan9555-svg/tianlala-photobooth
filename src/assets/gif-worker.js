@@ -3,8 +3,7 @@
 self.exports={}
 importScripts('../vendor/gifenc.js')
 
-async function pixelsAt(photos,width){
-  const height=width*9/16
+async function pixelsAt(photos,width,height){
   const canvas=new OffscreenCanvas(width,height)
   const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
   ctx.imageSmoothingQuality='high'
@@ -40,7 +39,7 @@ function loopPalette(frames){
 // A small, fixed ordered dither breaks up bands in soft lighting. Apply
 // the same offset to all three channels so gray areas stay neutral.
 const dither=[-3,0,-2,1, 2,-1,3,0, -2,1,-3,0, 3,0,2,-1]
-function encode(frames,width){
+function encode(frames,width,height){
   const colors=loopPalette(frames)
   const transparentIndex=colors.length
   const palette=[...colors,[0,0,0]]
@@ -48,7 +47,6 @@ function encode(frames,width){
   // A finer lookup than the palette generator's bins preserves small tone
   // differences. Use the same lookup for every frame to avoid shimmer.
   const cache=new Uint8Array(1<<19)
-  const height=width*9/16
   const indices=new Uint8Array(width*height)
   const last=new Uint8Array(indices.length)
   const reference=new Uint8ClampedArray(frames[0].length)
@@ -88,18 +86,20 @@ function encode(frames,width){
   return gif.bytes()
 }
 
-self.onmessage=async({data:{photos,width,maxBytes}})=>{
+self.onmessage=async({data:{photos,width,maxBytes,strip}})=>{
   try{
     if(![15,30].includes(photos.length)||!(maxBytes>0))throw Error('Invalid GIF input.')
+    const minWidth=strip?192:320
     for(;;){
-      const bytes=encode(await pixelsAt(photos,width),width)
+      const height=strip?width*3:width*9/16
+      const bytes=encode(await pixelsAt(photos,width,height),width,height)
       if(bytes.length<=maxBytes){
         self.postMessage(bytes,[bytes.buffer])
         return
       }
       // Always resize from the original captures, never from a palettized GIF.
-      if(width<=320)throw Error('GIF exceeds the album budget.')
-      width=Math.max(320,16*Math.floor(width*Math.sqrt(maxBytes/bytes.length)*.94/16))
+      if(width<=minWidth)throw Error('GIF exceeds the album budget.')
+      width=Math.max(minWidth,16*Math.floor(width*Math.sqrt(maxBytes/bytes.length)*.94/16))
     }
   }catch(e){self.postMessage({error:e.message})}
 }

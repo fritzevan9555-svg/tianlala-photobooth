@@ -65,6 +65,24 @@
 .delivery-setting .check{font-size:18px}
 .delivery-setting .hint{margin:2px 0 0}
 body:not(.signature) .stats{flex-wrap:wrap;gap:8px}
+/* Emphasize the next step without touching the QR pattern or its white margin. */
+#review #sharePhoto.qr-action{
+  background:linear-gradient(180deg,#ffea86 0%,#ffda51 48%,#f8bc35 100%);
+  color:#301b04;border:2px solid #fff1af;
+  min-height:clamp(54px,7.5vh,68px);font-size:clamp(18px,1.6vw,24px);font-weight:800;
+  box-shadow:0 0 14px 2px #ffb83e80;
+}
+#review #sharePhoto.qr-action:hover{filter:brightness(1.05)}
+#review #sharePhoto.qr-action:focus-visible{outline:3px solid currentColor;outline-offset:-6px}
+#review #sharePhoto.qr-action .ico{height:1.42em;width:1.42em}
+#transfer #qrImage{border-color:#e8a930;box-shadow:0 0 18px 4px #ffbc416b}
+@media(prefers-reduced-motion:no-preference){
+  #review:not([inert]) #sharePhoto.qr-action,#transfer #qrImage{animation:qr-glow 1.65s ease-in-out infinite alternate}
+  @keyframes qr-glow{
+    from{box-shadow:0 0 10px 1px #ffba3f73}
+    to{box-shadow:0 0 22px 5px #ffba3fa6}
+  }
+}
 @media(max-width:840px){
   #changeDelivery{padding:0 10px}
   header:has(#changeDelivery:not([hidden])){gap:5px;padding-inline:2vw}

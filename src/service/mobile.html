@@ -24,6 +24,8 @@ body.album header{padding:14px 0;font-size:21px}
 #items.multi{display:grid;grid-template-columns:repeat(4,minmax(0,65px))}
 #items.multi:has(button:nth-child(9)){grid-template-columns:repeat(5,minmax(0,65px))}
 #items.multi button{width:100%}
+#items.multi button.strip{grid-column:span 2;max-width:none;grid-template-columns:auto auto;justify-content:center;gap:9px}
+#items.multi button.strip img{width:16px;object-fit:contain;border-radius:2px}
 #items button{display:grid;place-items:center;margin:0;flex:1;max-width:65px;background:#ead9c5;min-width:0;height:56px;border-radius:10px;padding:2px;border:2px solid transparent;overflow:hidden;color:#4d0712;font-size:12px;font-weight:800}
 #items button[aria-pressed=true]{border-color:#78121b;background:#ffcb62}
 #items button img{width:100%;height:48px;object-fit:cover;box-shadow:none;border-radius:6px;margin:0}

@@ -11,7 +11,7 @@ const pinSteps={
   current:['Change operator PIN','Enter your current six-digit PIN.'],
   replace:['Choose a new PIN','Enter six digits for this booth.'],
   menu:['Operator controls','Choose a tool or return to the booth.'],
-  unavailable:['Access unavailable','Flashbox could not read the operator profile. Check the Windows account and its files.']
+  unavailable:['Access unavailable','Flashbox could not read the operator profile. Check the user account and its files.']
 }
 function drawDigits(){
   Array.from($('pinDots').children).forEach((dot,i)=>dot.classList.toggle('filled',i<digits.length))

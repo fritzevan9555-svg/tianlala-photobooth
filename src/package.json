@@ -1,6 +1,6 @@
 {
   "name": "flashbox",
   "productName": "Flashbox",
-  "version": "1.4.9",
+  "version": "1.4.10",
   "main": "main.cjs"
 }

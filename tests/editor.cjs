@@ -40,6 +40,12 @@ async function test(){
     await click('[data-choice="30"]')
     await shot('Frames120')
     await click('[data-tool="stickers"]')
+    assert.equal(await p.locator('#artGroups button').count(),16)
+    await click('#nextCollections')
+    await p.waitForFunction(()=>$('artGroups').scrollLeft>10)
+    await click('#prevCollections')
+    await p.waitForFunction(()=>$('artGroups').scrollLeft<1)
+    await click('#artGroups button:has-text("Treats")')
     await click('[data-sticker="1"]')
     await click('#turnLeft');await click('#larger')
     const box=await p.locator('#artPreview').boundingBox()
@@ -58,19 +64,31 @@ async function test(){
     assert.equal(await p.evaluate(()=>placed().length),2)
     await click('#removeSticker')
     await shot('Stickers')
-    for(const [n,group] of ['Treats','Love','Party','Garden','Pals','Sky','Holidays','Adventures'].entries()){
-      await click('#artGroups button:has-text("'+group+'")')
+    const packs=['Treats','Love','Party','Garden','Pals','Sky & style','Holidays','Adventures',
+      'Tea bar','Indonesia','Photo props','Buddies','Sea life','Space','Milestones','Say it']
+    for(const [n,group] of packs.entries()){
+      await p.locator('#artGroups').getByRole('button',{name:group,exact:true}).click()
       assert.equal(await p.locator('[data-sticker]').count(),8)
       assert.equal(await p.locator('[data-sticker]').first().getAttribute('data-sticker'),String(n*8))
     }
+    await click('[data-sticker="127"]')
+    assert.equal(await p.evaluate(()=>selected().id),127)
+    await shot('Captions')
+    await click('#removeSticker')
     await click('#applyArt')
     assert(await p.evaluate(()=>draft.frame===30&&draft.templates.strip==='instant'&&draft.stickers.strip.length===1&&!config.stickers.strip))
     const result=await p.evaluate(async()=>{
       const json=designPayload(draft)
       const copy=await parseDesign(json,config)
+      for(const kind of ['strip','grid','single','vstrip']){
+        const testDesign=JSON.parse(json)
+        testDesign.design.stickers[kind]=[{...copy.stickers.strip[0],id:127}]
+        const restored=await parseDesign(JSON.stringify(testDesign),config)
+        if(restored.stickers[kind][0].id!==127)throw Error('Sticker lost on '+kind)
+      }
       const test=JSON.parse(json)
       let rejected=0
-      for(const bad of [{angle:400},{id:1000},{x:-5},{size:0}]){
+      for(const bad of [{angle:400},{id:128},{x:-5},{size:0}]){
         const malformed=structuredClone(test)
         Object.assign(malformed.design.stickers.strip[0],bad)
         try{await parseDesign(JSON.stringify(malformed),config)}catch{rejected++}
@@ -97,8 +115,8 @@ async function test(){
     await p.waitForFunction(()=>!studio)
     assert(await p.evaluate(()=>edit.stickers.strip.length===1))
     await click('#personalize')
-    await click('#artGroups button:has-text("Pals")')
-    await click('[data-sticker="35"]');await click('#turnRight')
+    await click('#artGroups button:has-text("Buddies")')
+    await click('[data-sticker="88"]');await click('#turnRight')
     await shot('GuestStickers')
     for(const [w,h] of [[960,620],[768,1024],[1366,768],[680,520]]){
       await resize(w,h)
@@ -140,15 +158,26 @@ async function test(){
     assert(await p.evaluate(()=>!studio&&page==='home'&&!edit&&!$('artPreview').childElementCount&&!$('themeGallery').childElementCount))
     console.log('PASS guest isolation, cancel, idle reset, print twins and identical QR JPEG')
     const overview=await p.evaluate(()=>{
-      const sheet=makeCanvas(1200,1200),g=sheet.getContext('2d')
-      g.fillStyle='#fff4e0';g.fillRect(0,0,1200,1200)
+      const sheet=makeCanvas(1200,stickerGroups.length*150),g=sheet.getContext('2d')
+      g.fillStyle='#fff4e0';g.fillRect(0,0,sheet.width,sheet.height)
       const unique=new Set()
       for(let i=0;i<stickerNames.length;i++){
         const tile=stickerImage(i)
+        if(i>=64){
+          const {width,height}=tile
+          const pixels=tile.getContext('2d').getImageData(0,0,width,height).data
+          let ink=0
+          for(let p=0;p<width*height;p++){
+            if(pixels[p*4+3]<128)continue
+            ink++
+            if(p<width||p>=width*(height-1)||p%width===0||p%width===width-1)throw Error('Clipped sticker '+i)
+          }
+          if(ink<width*height*.05)throw Error('Empty sticker '+i)
+        }
         g.drawImage(tile,i%8*150+9,Math.floor(i/8)*150+5,132,132)
         unique.add(tile.toDataURL())
       }
-      if(unique.size!==64)throw Error('Duplicate stickers')
+      if(unique.size!==128||new Set(stickerNames).size!==128)throw Error('Missing or duplicate stickers')
       return sheet.toDataURL().split(',')[1]
     })
     await fs.writeFile(path.join(target,'StickerSheet.png'),overview,'base64')
@@ -177,7 +206,7 @@ async function test(){
     })
     assert.equal(count,144)
     assert.deepEqual(failed,[])
-    console.log('PASS',count,'template geometry and render checks, 64 different sticker images')
+    console.log('PASS',count,'template geometry and render checks, 128 different sticker images')
   }catch(e){
     await shot('editor-error')
     console.error(await p.evaluate(()=>document.body.innerText.slice(-450)))

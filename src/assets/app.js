@@ -245,8 +245,8 @@ async function freshFrame(ticket,timeout=1600,initial=deliveredFrames($('video')
 }
 function cameraMessage(err) {
   if(err.name==='CameraStalled')return 'The camera stopped sending pictures. Check the cable, then try again.'
-  if(layout==='video'&&edit?.microphone)return 'Check the camera, default microphone and Windows permissions. The operator can also disable audio in Sharing.'
-  if(err.name==='NotAllowedError')return 'Enable camera access for desktop apps in Windows privacy settings.'
+  if(layout==='video'&&edit?.microphone)return 'Check the camera, default microphone and system permissions. The operator can also disable audio in Sharing.'
+  if(err.name==='NotAllowedError')return 'Enable camera access for desktop apps in privacy settings.'
   if(['NotFoundError','OverconstrainedError'].includes(err.name))return 'Plug in a camera or choose another camera in Settings → Devices.'
   return 'Close other camera apps and make sure the webcam is connected, then try again.'
 }
@@ -447,10 +447,12 @@ function refreshReview() {
     $(id).classList.toggle('secondary',!primary)
   }
   sharingButtons('sharePhoto','save')
-  $('saveInfo').textContent=saved?'Saved to the gallery.':canPrint()?'Printing also saves a copy.':config.shareMode==='off'?'Photos are saved on this PC.':'Choose Save to phone for your QR code.'
   const qrOnly=!canPrint()&&config.shareMode!=='off'
-  label($('save'),saved?'check':'save',saved?'Finish':qrOnly?'Finish without QR':'Save & finish')
-  $('discard').hidden=!!saved
+  $('save').hidden=qrOnly
+  $('discard').hidden=qrOnly||!!saved
+  $('sharePhoto').classList.toggle('qr-action',qrOnly||submitted)
+  $('saveInfo').textContent=qrOnly?'Scan with your phone to download your album.':saved?'Saved to the gallery.':canPrint()?'Printing also saves a copy.':'Photos are saved on this booth.'
+  label($('save'),saved?'check':'save',saved?'Finish':'Save & finish')
   for(const b of $('filters').children)b.setAttribute('aria-pressed',String(b.dataset.filter===filter))
 }
 function modified(){saved='';refreshReview()}
@@ -491,7 +493,17 @@ async function saveCopy() {
     status.textContent='Preparing live photos…'
     try{
       const ready=await prepareLive(selected)
+      if(!valid())throw Error('Session ended.')
       const live={...ready,gifs:[...ready.gifs]}
+      if(layout==='vstrip'&&selected.length===3){
+        const limit=Math.floor((albumBudget-live.video.length-Math.ceil(uri.length*.75))*.22)
+        try{
+          live.strip=await stripLoop(selected,edit,filter,sessionDate,valid,limit)
+        }catch(e){
+          if(!valid())throw e
+          toast('Strip GIF unavailable. Keeping the other files.')
+        }
+      }
       await fitLiveAlbum(live,album,uri,selected,valid)
       if(!valid())throw Error('Session ended.')
       album.live=live
@@ -508,6 +520,7 @@ async function saveCopy() {
   refreshReview()
 }
 $('save').onclick=async()=>{
+  if($('save').hidden)return
   $('review').inert=true
   try {await saveCopy();goHome();toast('Saved to gallery')}
   catch(e){showError(e)}
@@ -539,7 +552,7 @@ async function printPreview(input,test=false) {
     return
   }
   makeSheet(input)
-  fillSelect($('destination'),[['','Windows print dialog'],...printers.map(p=>[p,p])])
+  fillSelect($('destination'),[['','System print dialog'],...printers.map(p=>[p,p])])
   $('destination').value=printers.includes(auto)?auto:''
   $('copies').value='1'
   $('printTitle').textContent=test?'Test print':'Print preview'
@@ -667,7 +680,14 @@ async function init() {
     $('changePin').hidden=!pinAccess
     $('loginRow').hidden=!info.installed
     loginEnabled=info.login
-    $('install').hidden=$('installInfo').hidden=info.installed
+    $('install').hidden=info.mac||info.installed
+    $('installInfo').hidden=info.installed
+    if(info.mac){
+      $('installInfo').textContent='Drag Flashbox to Applications and launch it there to enable login options.'
+      $('cameraSettings').textContent='Camera permissions'
+      $('printerSettings').textContent='Printers & Scanners'
+      $('driverGuide').hidden=true
+    }
     $('folderPath').textContent=info.library
     fullscreen=info.fullscreen
     await Promise.all([sheetImage.decode(),document.fonts.load('700 54px Marker'),document.fonts.load('700 50px Display'),document.fonts.ready])

@@ -27,12 +27,14 @@ async function check(){
       await $('shutter').onclick()
       await offerDownload()
       if(!$('qrImage').hidden||!saved||!$('qrStatus').textContent.includes('not paired'))throw Error('Offline recovery failed')
+      if($('qrRestart').hidden||!$('qrDone').hidden)throw Error('Missing QR error recovery')
       const original=saved
       $('transfer').close()
       await wait(150)
       config.shareMode='auto'
       await offerDownload()
       if(original!==saved)throw Error('Duplicate save')
+      if(!$('qrRestart').hidden||$('qrDone').hidden)throw Error('QR completion not restored')
       await $('qrImage').decode()
       const image=$('qrImage')
       const c=makeCanvas(image.naturalWidth,image.naturalHeight)

@@ -156,10 +156,10 @@ async function scan() {
   const printers=(await call('printers').catch(()=>[])).filter(isBoothPrinter)
   if(id!==scanId)return
   scanning=false
-  fillSelect($('devices'),[['','Windows default camera'],...cams.map((c,i)=>[c.deviceId,c.label||'Camera '+(i+1)])])
+  fillSelect($('devices'),[['','System default camera'],...cams.map((c,i)=>[c.deviceId,c.label||'Camera '+(i+1)])])
   if (draft.devices && !cams.some(d=>d.deviceId===draft.devices)) $('devices').add(new Option('Previous camera (unavailable)',draft.devices))
   $('devices').value=draft.devices
-  fillSelect($('pickPrinter'),[['auto','Auto · SELPHY or print dialog'],['','Windows print dialog'],...printers.map(n=>[n,n])])
+  fillSelect($('pickPrinter'),[['auto','Auto · SELPHY or print dialog'],['','System print dialog'],...printers.map(n=>[n,n])])
   if(!['','auto',...printers].includes(draft.pickPrinter)) $('pickPrinter').add(new Option(draft.pickPrinter+' (unavailable)',draft.pickPrinter))
   $('pickPrinter').value=draft.pickPrinter
   if(!$('cameraTab').hidden)updatePrinter()
@@ -219,7 +219,7 @@ $('options').onsubmit=async e=>{
   try {
     if(!$('loginRow').hidden&&$('onLogin').checked!==loginEnabled) {
       loginEnabled=await call('login',$('onLogin').checked)
-      if(loginEnabled!==$('onLogin').checked)throw Error('Check Startup apps in Windows Settings.')
+      if(loginEnabled!==$('onLogin').checked)throw Error('Check your system login settings.')
     }
     await storeConfig(draft)
     config=copyConfig(draft)
@@ -337,7 +337,7 @@ async function refreshPrintHold(){
     $('printHold').hidden=!record
     if(!record)return
     const time=record.started?' at '+new Date(record.started).toLocaleString():''
-    $('holdReason').textContent='Printing paused. Check the output and Windows queue for '+(record.printer||'the last print')+time+'.'
+    $('holdReason').textContent='Printing paused. Check the output and print queue for '+(record.printer||'the last print')+time+'.'
     $('resolvePrint').disabled=false
     $('resolvePrint').onclick=async()=>{
       $('resolvePrint').disabled=true
@@ -360,7 +360,7 @@ async function updatePrinter() {
   $('paperSize').textContent=''
   output.classList.remove('problem')
   hardware.classList.remove('problem')
-  output.textContent='Checking Windows print settings…'
+  output.textContent='Checking print settings…'
   hardware.textContent='Checking camera drivers…'
   try {
     const report=await call('preflight',printer||'')
@@ -377,7 +377,7 @@ async function updatePrinter() {
     output.classList.toggle('problem',warnings.length>0)
   } catch{
     if(id!==checkId)return
-    output.textContent='Could not check this printer. Review Windows Printing Preferences.'
+    output.textContent='Could not check this printer. Review your printer settings.'
     hardware.textContent='Camera driver check unavailable. Use Test camera to verify video.'
   }
 }

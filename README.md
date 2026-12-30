@@ -2,9 +2,11 @@
 
 # Flashbox · Tianlala Photobooth
 
-**Six-photo or four-photo grids. Full 4 × 6 prints. One QR code for the whole album.**
+**Animated photo strips. Full 4 × 6 prints. One QR code for the whole album.**
 
 [**Download for Windows x64**](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Setup.msi) &nbsp; · &nbsp; [Portable ZIP](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Windows.zip) &nbsp; · &nbsp; [Release notes & checksums](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest)
+
+[**Mac · Apple silicon**](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Mac-Apple-Silicon.dmg) &nbsp; · &nbsp; [**Mac · Intel**](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Mac-Intel.dmg)
 
 <img src="docs/images/formats.png" alt="Tianlala's red velvet photo picker with 6-Grid, 4-Grid and Single" width="100%">
 
@@ -12,11 +14,13 @@
 
 </div>
 
-Flashbox is a Windows photo booth built for Tianlala Serpong. Guests can choose a 6-photo grid, a 4-photo grid or a single photo, retake any shot, decorate the frame, print a full 4 × 6 sheet and save the whole session to a phone. Capture, editing and printing work offline. The official Windows release connects to the shared Serpong download service automatically, so guests can use mobile data.
+Flashbox is a Windows and Mac photo booth built for Tianlala Serpong. Guests can choose a 6-photo grid, a 4-photo grid or a single photo, retake any shot, decorate the frame, print a full 4 × 6 sheet and save the whole session to a phone. Capture, editing and printing work offline. The official Windows release connects to the shared Serpong download service automatically, so guests can use mobile data.
 
-> **[Flashbox 1.4.9 for Windows x64](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/tag/v1.4.9)**
+> **[Flashbox 1.4.10 for Windows and Mac](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/tag/v1.4.10)**
 >
-> **Mobile data only is the default on new booths.** Guests can use their own phone connection to download the album. Keep the booth online. Close Flashbox and run the [1.4.9 installer](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/download/v1.4.9/Flashbox-Setup.msi) under the same Windows account. Upgrades keep your saved QR mode.
+> **Three moving photos in one strip.** Choose **Digital only → Strip**, then tap **Strip GIF** on your phone. All three moments loop together in the frame you designed, complete with stickers and the final filter.
+>
+> **64 new stickers and a simpler digital review.** Browse 16 sticker collections and tap the gold **Save to phone** button to get a QR album. Close Flashbox and run the [1.4.10 installer](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/download/v1.4.10/Flashbox-Setup.msi) under the same Windows account. Upgrades keep your saved QR mode.
 >
 > **24-hour cloud albums.** Guests can scan while the booth prepares their files. The phone page shows when the link expires.
 >
@@ -45,13 +49,19 @@ For unattended use, restrict the booth's Windows account separately. Flashbox co
 3. **Try the QR.** Go to **Sharing → Test QR** with the booth online. Turn off Wi-Fi on your phone and scan the test card. The release connects on this first test or the first mobile transfer. No pairing file or operator login is needed.
 4. **Take a grid.** Press **Click to Start → Print + QR → 6-Grid → Choose a frame → Open camera → Take photos**. Use the thumbnails to retake a shot. Choose **Stickers & more**, then **Apply**. Try **Save to phone** and **Print** before opening the booth.
 
-**If the printer needs attention**, turn on **Settings → Booth → Digital only** and save. A **Coming soon** banner appears on the disabled **Print + QR** card. Guests can still choose **Digital only** and use **Save to phone** for their QR album. Keep a QR mode enabled in **Sharing**. When the printer is ready, use **Devices → Test print**, then switch **Digital only** off and save. Each booth remembers its own setting. Each guest starts with a fresh choice.
+**If the printer needs attention**, turn on **Settings → Booth → Digital only** and save. A **Coming soon** banner appears on the disabled **Print + QR** card. Guests choose **Digital only**, take their photos and tap the glowing **Save to phone** button to open their album. Keep a QR mode enabled in **Sharing**. When the printer is ready, use **Devices → Test print**, then switch **Digital only** off and save. Each booth remembers its own setting. Each guest starts with a fresh choice.
 
 <img src="docs/images/digital-only.png" alt="Digital only mode with a gold Coming soon banner over the disabled Print + QR option" width="100%">
 
 > The Windows packages are unsigned. Compare the download with [SHA256.txt](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/SHA256.txt) and follow your PC's installation policy. If an earlier built-in installation exists, read the [operator guide](START%20HERE.txt) before updating.
 
-## One scan, fourteen files
+### Install on Mac
+
+Choose the disk image for the chip shown in **About This Mac**. Check its hash against **SHA256.txt**, open the DMG, drag **Flashbox** to **Applications**, then eject the image. The Mac apps are ad hoc signed and have no Apple notarization. macOS may block them. Follow your device policy.
+
+Open Flashbox from Applications, set an operator PIN and grant camera access when prompted. In **Settings → Devices**, choose the printer you added in **Printers & Scanners**. Direct printing checks the macOS queue and looks for a 4 × 6 inch or 100 × 148 mm paper default. Test the hardware before an event. You can keep guest sessions digital and print from Gallery using the system dialog.
+
+## One scan for the whole session
 
 <img align="right" width="224" src="docs/images/album.png" alt="Phone album with selectable photos, GIFs and video">
 
@@ -64,7 +74,9 @@ A six-photo grid gives guests **fourteen downloads**. Tap any thumbnail to previ
 | `Live-01.gif` through `Live-06.gif` | A live 1.5-second loop for each shot, up to 960 × 540 |
 | `Video.mp4` | All six live moments in order, in one silent 9-second video |
 
-**Every photo layout includes motion in the QR album.** Choose 6-Grid, 4-Grid or Single — or **Strip** (3-photo vertical strip) when choosing **Digital only**. With QR sharing enabled, the camera captures a short burst around each shutter press. The still and its loop are replaced together on a retake. Tap **Save to phone** to open the album. A single photo gives four files, a digital-only strip gives eight, a four-shot grid gives ten and a six-shot grid gives fourteen. The video can fall back to WebM.
+**Digital Strip gives you nine files.** Download the framed JPEG, three photos, three individual GIFs, the combined video and **Strip GIF** (`Loop.gif`). The strip plays all three bursts together for 1.5 seconds at up to 432 × 1296. Choose **Download all 9 files** for everything in one ZIP. Older albums keep their original files.
+
+**Every photo layout includes motion in the QR album.** With QR sharing enabled, the camera captures a short burst around each shutter press. A retake replaces that photo and its loop together. Tap **Save to phone**, scan the code and wait for the album before tapping **Finish**. Single gives four files, 4-Grid gives ten and 6-Grid gives fourteen. The video can fall back to WebM.
 
 **Individual photo quality.** Each JPEG keeps its capture dimensions when it fits the 16 MiB QR album. Flashbox tries stronger JPEG compression before reducing photo dimensions. Print layouts and video keep their own output sizes. Photos and GIFs from older sessions retain their original quality.
 
@@ -87,7 +99,11 @@ Guests can preview a frame using sample photos while the camera is off. Browse 1
 
 <img width="100%" src="docs/images/stickers.png" alt="Drag, rotate and resize an illustrated sticker on a six-photo grid">
 
-In **Settings → Frames → Templates & stickers**, choose from **120 frames**, **48 templates** across four photo layouts, **64 illustrated stickers** and **43 decoration patterns**. Save the 6-grid, 4-grid, single and digital-only strip designs separately.
+In **Settings → Frames → Templates & stickers**, choose from **120 frames**, **48 templates** across four photo layouts, **128 stickers** and **43 decoration patterns**. Save the 6-grid, 4-grid, single and digital-only strip designs separately.
+
+Guests can open **Stickers & more** and swipe through 16 collections. Try the capybara in **Buddies**, add satay from **Indonesia** or finish with a **Makasih!** caption from **Say it**.
+
+<img width="100%" src="docs/images/new-stickers.png" alt="64 new stickers including tea drinks, Indonesian favorites, photo props, animals, sea life, space, milestones and captions">
 
 | Layout | Overlay size | Output |
 | --- | --- | --- |
@@ -121,7 +137,7 @@ If a camera freezes mid-retake, Flashbox keeps the original photo and live GIF. 
 
 **Tell guests about motion capture.** With sharing on, the booth saves short, silent bursts alongside approved photos. Turn sharing off for still photos only.
 
-**Keep guest links private.** Save to phone initiates the transfer. The mobile service checks expiry and schedules removal of the encrypted copy. Downloads already saved to a phone remain there. The shared service has usage limits and accepts transfers just under 16 MiB. See [service limits and self-hosting](docs/BUILD.md#mobile-delivery).
+**Keep guest links private.** Requesting a QR code starts the transfer. The mobile service checks expiry and schedules removal of the encrypted copy. Downloads already saved to a phone remain there. The shared service has usage limits and accepts transfers just under 16 MiB. See [service limits and self-hosting](docs/BUILD.md#mobile-delivery).
 
 **Manage local copies separately.** Flashbox saves to `Pictures\Flashbox` by default. Include `.albums` (unencrypted ZIPs) and `.previews` (clip thumbnails) in your retention plan. Expiring a QR does not erase local originals. Tell guests what you keep and check whether Windows syncs the Pictures folder.
 
