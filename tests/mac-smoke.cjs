@@ -25,6 +25,8 @@ async function smoke(){
     for(const [kind,count] of [['vstrip',9],['grid',11],['strip',15]]){
       await tap('enter');await tap('chooseDigital');await w.click('[data-layout='+kind+']')
       await tap('start');await tap('applyArt');await tap('shutter')
+      await w.waitForSelector('#themePicker')
+      await tap('applyArt')
       await w.waitForSelector('#review')
       assert.deepEqual(await w.locator('#review .actions button:visible').allTextContents(),['Save to phone'])
       await tap('sharePhoto');await w.waitForSelector('#qrDone',{timeout:60000})
@@ -37,6 +39,7 @@ async function smoke(){
     }
     await tap('enter');await tap('choosePrint');await tap('copyConfirm')
     await w.click('[data-layout=single]');await tap('start');await tap('applyArt');await tap('shutter')
+    await w.waitForSelector('#themePicker');await tap('applyArt')
     await tap('print');await tap('sendPrint')
     await w.waitForSelector('#printer',{state:'hidden',timeout:60000})
     assert((await fs.stat(path.join(cwd,'tests/results/sheet.pdf'))).size>1000)

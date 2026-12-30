@@ -110,6 +110,8 @@ async function check(){
     await w.waitForSelector('#themePicker')
     await w.locator('#applyArt').click()
     await w.locator('#shutter').click()
+    await w.waitForSelector('#themePicker')
+    await w.locator('#applyArt').click()
     await w.waitForSelector('#review')
     assert.equal(await w.isVisible('#save'),false,'Hide Save & finish before paid print is sent')
 

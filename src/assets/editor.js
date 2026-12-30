@@ -12,20 +12,23 @@ function redrawPreview(){
   })
 }
 window.addEventListener('resize',redrawPreview)
-function openEditor(tab,operator,initialDesign=null){
+function openEditor(tab,operator,initialDesign=null,afterCamera=false){
   const beforeCamera=!!initialDesign
   if(studio||operator&&guest||!operator&&(page!==(beforeCamera?'home':'review')||guest&&!config.allowEdit))return
   const kind=operator?$('previewLayout').value:layout
   const data=copyConfig(initialDesign||(operator?draft:edit))
   data.stickers[kind]??=[]
   const sample=operator||beforeCamera
-  studio={operator,beforeCamera,kind,data,shots:sample?demoShots:photos,look:sample?'Original':filter,date:sample?new Date():sessionDate,
+  studio={operator,beforeCamera,afterCamera,kind,data,shots:sample?demoShots:photos,look:sample?'Original':filter,date:sample?new Date():sessionDate,
     base:makeCanvas(1,1),index:data.stickers[kind].length-1,history:[],tab:null,stickerGroup:stickerOrder[0],frameGroup:-1}
-  $('pickerTitle').textContent=beforeCamera?'Choose a frame':'Design your '+({vstrip:'strip',strip:'6-photo grid',grid:'4-photo grid',single:'photo'})[kind]
+  const kindLabel=({vstrip:'strip',strip:'6-photo grid',grid:'4-photo grid',single:'photo'})[kind]
+  $('pickerTitle').textContent=beforeCamera?'Choose a frame':afterCamera?'Add stickers to your '+kindLabel:'Design your '+kindLabel
   $('themePicker').classList.toggle('before-camera',beforeCamera)
+  $('themePicker').classList.toggle('after-camera',afterCamera)
   $('frameBack').hidden=$('currentFrame').hidden=!beforeCamera
   $('undoArt').hidden=$('cancelArt').hidden=$('artTabs').hidden=beforeCamera
-  label($('applyArt'),beforeCamera?'camera':'check',beforeCamera?'Open camera':'Apply')
+  $('cancelArt').textContent=afterCamera?'Skip':'Cancel'
+  label($('applyArt'),beforeCamera?'camera':afterCamera?'arrow':'check',beforeCamera?'Open camera':afterCamera?'Next':'Apply')
   $('artPreview').setAttribute('aria-label',beforeCamera?'Sample preview of your frame':'Design preview. Tap to move a sticker or use the arrow keys. Press Enter to select the next sticker.')
   $('themePicker').showModal()
   $('designer').dataset.layout=kind
@@ -34,6 +37,8 @@ function openEditor(tab,operator,initialDesign=null){
 }
 function releaseEditor(){
   if($('themePicker').open)$('themePicker').close()
+  $('themePicker').classList.remove('before-camera','after-camera')
+  $('cancelArt').textContent='Cancel'
   if(!studio)return
   cancelAnimationFrame(thumbnailTask)
   studio.base.width=1

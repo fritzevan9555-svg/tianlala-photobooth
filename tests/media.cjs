@@ -121,6 +121,8 @@ async function main(){
         await w.waitForFunction(()=>!$('shutter').disabled&&!busy)
       }
       await click('#shutter')
+      await w.waitForSelector('#themePicker')
+      await click('#applyArt')
       await w.waitForSelector('#review')
       assert(await w.evaluate(()=>!liveStream&&!busy&&photos.every(p=>liveShots.get(p).length===15)))
       assert.equal(await w.evaluate(()=>edit.frame),frame)

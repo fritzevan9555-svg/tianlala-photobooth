@@ -605,9 +605,11 @@ $('shutter').onclick=async()=>{
     if(!frames||sampleRun)await wait(500)
     if(ticket!==runId)return
   }
+  const isRetake=retaking>=0
   photos=batch;saved=''
   stopCamera()
   review()
+  if(!isRetake&&(!guest||config.allowEdit))openEditor('stickers',false,null,true)
 }
 function refreshReview() {
   compose($('result'),photos,layout,edit,filter,sessionDate)

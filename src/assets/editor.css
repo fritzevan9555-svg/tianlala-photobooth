@@ -54,7 +54,8 @@
 #artAngle,#artSize{font-size:14px;font-weight:700;min-width:39px;text-align:center;font-variant-numeric:tabular-nums}
 #themePicker .modal-foot{padding-block:10px}
 #currentFrame{font-weight:700;font-size:clamp(15px,1.35vw,21px);margin-right:8px;color:var(--accent)}
-#themePicker.before-camera #applyArt{min-height:52px;min-width:min(33vw,242px)}
+#themePicker.before-camera #applyArt,#themePicker.after-camera #applyArt{min-height:52px;min-width:min(28vw,200px)}
+#themePicker.after-camera #cancelArt{min-height:48px;padding-inline:16px}
 #themePicker.before-camera #frameBack{min-height:48px;padding-inline:12px}
 #themePicker.before-camera .art-tools{overflow:hidden}
 #themePicker.before-camera #themeGallery{min-height:0;overscroll-behavior:contain}
