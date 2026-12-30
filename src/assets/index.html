@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="editor.css">
   <link rel="stylesheet" href="operator.css">
   <link rel="stylesheet" href="delivery.css">
+  <link rel="stylesheet" href="payments.css">
   <script src="ui.js" defer></script>
   <script src="print.js" defer></script>
   <script src="stickers.js" defer></script>
@@ -18,6 +19,7 @@
   <script src="editor.js" defer></script>
   <script src="motion.js" defer></script>
   <script src="operator.js" defer></script>
+  <script src="payments.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -174,7 +176,7 @@
     <div class="modal-head"><h2 id="settingsTitle">Booth settings</h2><button class="plain square" data-close data-icon="x" aria-label="Cancel settings"></button></div>
     <form id="options">
       <div class="scroll">
-        <div class="tabs"><button type="button" data-tab="styleTab">Frames</button><button type="button" data-tab="startTab">Start screen</button><button type="button" data-tab="cameraTab">Devices</button><button type="button" data-tab="sharingTab">Sharing</button><button type="button" data-tab="boothTab">Booth</button></div>
+        <div class="tabs"><button type="button" data-tab="styleTab">Frames</button><button type="button" data-tab="startTab">Start</button><button type="button" data-tab="cameraTab">Devices</button><button type="button" data-tab="sharingTab">Sharing</button><button type="button" data-tab="paymentsTab">Payments</button><button type="button" data-tab="boothTab">Booth</button></div>
         <div id="styleTab" class="panel">
           <div class="style-fields">
             <div class="row pair"><label>Preset<select id="frame"></select></label><label>Preview<select id="previewLayout"><option value="strip">6-Grid</option><option value="grid">4-Grid</option><option value="single">Single</option><option value="vstrip">Strip (digital only)</option></select></label></div>
@@ -262,6 +264,28 @@
           <h3>Booth Wi-Fi</h3>
           <div class="row pair"><label>Network adapter<select id="adapter"></select></label><label>Wi-Fi name for guests<input id="ssid" maxlength="32" placeholder="Optional"></label></div>
           <p class="hint">Use a trusted network that lets phones reach this booth. Local transfers use HTTP.</p>
+        </div>
+        <div id="paymentsTab" class="panel" hidden>
+          <div class="pay-card">
+            <label class="check">Require QRIS payment before camera<input type="checkbox" id="payEnabled"></label>
+            <div class="pay-status-row">
+              <span id="payEnvBadge" class="pay-pill off">Not configured</span>
+              <span id="payPriceSummary">Digital only: Rp5.000 · Print + QR: Rp25.000 / sheet</span>
+            </div>
+            <p class="hint" id="payConnState" role="status"></p>
+            <div class="row"><button type="button" id="payTestBtn" class="secondary">Test connection</button></div>
+          </div>
+          <h3>Production webhook URL</h3>
+          <div class="pay-webhook">https://tianlala-serpong-booth.tianlala-serpong.workers.dev/webhooks/fluxpay</div>
+          <p class="hint">Set <code>FLUXPAY_ENV</code> (<code>sandbox</code> or <code>live</code>), <code>FLUXPAY_SLUG</code>, and <code>FLUXPAY_API_KEY</code> as Cloudflare Worker secrets. Leave FluxPay’s IP allowlist blank (Cloudflare Workers use dynamic IPs).</p>
+          <details>
+            <summary>Advanced: dedicated payment connection file</summary>
+            <p class="hint">Only needed if you set an optional <code>PAYMENT_HASH</code> secret on the Worker to restrict payments to one booth.</p>
+            <div class="row"><button type="button" id="payPairBtn" class="secondary" data-icon="upload">Load .boothpay</button><button type="button" id="payUnpairBtn" class="plain" hidden>Remove override</button></div>
+          </details>
+          <h3>Recent payments</h3>
+          <p class="hint" id="payRecentNote"></p>
+          <div id="payRecentList" class="pay-recent"></div>
         </div>
         <div id="boothTab" class="panel" hidden>
           <div class="delivery-setting">
@@ -363,7 +387,48 @@
     </div>
     <div class="modal-foot"><button class="plain" type="button" data-close>Cancel</button><button class="primary" type="button" id="copyConfirm">Continue · Rp25.000</button></div>
   </dialog>
-  <dialog id="confirm" class="small"><div class="scroll"><h2>Start over?</h2><p>Unsaved photos and clips will be discarded.</p></div><div class="modal-foot"><button class="plain" data-close>Keep editing</button><button class="primary" id="discardYes">Start over</button></div></dialog>
+  <dialog id="payment" aria-labelledby="payTitle" aria-describedby="payStatus">
+    <div class="modal-head"><h2 id="payTitle">Pay with QRIS</h2></div>
+    <div class="scroll pay-body">
+      <div id="paySandbox" class="pay-sandbox" hidden>Sandbox · Test mode — no real money charged</div>
+      <div id="payPlan">Digital only</div>
+      <div id="payAmount">Rp5.000</div>
+      <p id="payFeeNote" hidden></p>
+      <div id="payQrBox" hidden><img id="payQrImg" alt="Scan this QRIS code to pay"></div>
+      <div id="payMeta"><span id="payCountdown">05:00</span><span id="payRef"></span></div>
+      <p id="payStatus" role="status"></p>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="plain square" id="payStaffBtn" data-icon="lock" aria-label="Staff free or cash session" title="Staff free or cash session"></button>
+      <button type="button" class="plain" id="payCancelBtn">Cancel</button>
+      <button type="button" class="primary" id="payRetryBtn" data-icon="again" hidden>Try again</button>
+    </div>
+  </dialog>
+  <dialog id="bypass" aria-labelledby="bypassTitle">
+    <div class="modal-head"><h2 id="bypassTitle">Free / Cash session</h2></div>
+    <div class="scroll bypass-body">
+      <div class="bypass-group">
+        <span>Delivery</span>
+        <div id="bypassDelivery" class="bypass-seg">
+          <button type="button" id="bypassPrintBtn" data-delivery="print">Print + QR</button>
+          <button type="button" data-delivery="digital">Digital only</button>
+        </div>
+      </div>
+      <div class="bypass-group" id="bypassCopyWrap">
+        <span>Printed copies</span>
+        <div id="bypassCopies"></div>
+      </div>
+      <div class="bypass-group">
+        <span>Record as</span>
+        <div id="bypassSource" class="bypass-seg">
+          <button type="button" data-source="comp">Free / Comp</button>
+          <button type="button" data-source="cash">Cash paid</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot"><button type="button" class="plain" id="bypassCancel">Cancel</button><button type="button" class="primary" id="bypassConfirm">Start free session</button></div>
+  </dialog>
+  <dialog id="confirm" class="small"><div class="scroll"><h2>Start over?</h2><p id="confirmText">Unsaved photos and clips will be discarded.</p></div><div class="modal-foot"><button class="plain" data-close>Keep editing</button><button class="primary" id="discardYes">Start over</button></div></dialog>
   <dialog id="legal"><div class="modal-head"><h2>Font licenses</h2><button class="plain square" data-close data-icon="x" aria-label="Close licenses"></button></div><pre class="scroll"></pre></dialog>
   <div id="toast" role="status" hidden></div>
   <dialog id="operator" aria-labelledby="pinTitle" aria-describedby="pinHint">
@@ -379,6 +444,7 @@
     <div id="operatorMenu" hidden>
       <button id="opGallery" data-icon="gallery">Gallery</button>
       <button id="opSettings" data-icon="settings">Settings</button>
+      <button id="opBypass" data-icon="qr">Free / Cash session</button>
       <button id="opWindow" data-icon="exit">Exit full screen</button>
       <button id="opReturn" data-icon="lock">Return to booth</button>
     </div>

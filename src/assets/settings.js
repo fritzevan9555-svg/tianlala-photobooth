@@ -167,6 +167,7 @@ async function scan() {
 }
 function activateTab(id) {
   if(id==='sharingTab')sharingSettings()
+  if(id==='paymentsTab')paymentSettingsTab()
   if(id==='cameraTab')refreshPrintHold()
   if(id!=='cameraTab')stopTest()
   else if(!scanning)updatePrinter()
@@ -204,10 +205,10 @@ $('options').oninput=e=>{
 }
 $('options').onsubmit=async e=>{
   e.preventDefault()
-  if((!draft.allowPrint||draft.fixed==='vstrip')&&draft.shareMode==='off'){
+  if((!draft.allowPrint||draft.fixed==='vstrip'||paymentsActive())&&draft.shareMode==='off'){
     activateTab('sharingTab')
     $('shareMode').focus()
-    toast(draft.fixed==='vstrip'?'Choose a QR sharing mode for Strip (digital only).':'Choose a QR sharing mode for Digital only.')
+    toast(paymentsActive()?'Choose a QR sharing mode while payments are enabled.':draft.fixed==='vstrip'?'Choose a QR sharing mode for Strip (digital only).':'Choose a QR sharing mode for Digital only.')
     return
   }
   if (draft.artMode==='poster' && !draft.background) {

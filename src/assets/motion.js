@@ -415,7 +415,7 @@ $('retakeClip').onclick=()=>{clearPlayback();capture(-1)}
 $('discardClip').onclick=()=>$('confirm').showModal()
 $('finishClip').onclick=async()=>{
   $('motion').inert=true
-  try{await saveMotion();goHome();toast('Saved to gallery')}
+  try{await saveMotion();await call('payComplete').catch(()=>{});goHome();toast('Saved to gallery')}
   catch(e){showError(e)}
   finally{$('motion').inert=false}
 }
@@ -474,9 +474,16 @@ $('qrRestart').onclick=()=>{
   if(saved)goHome()
   else $('confirm').showModal()
 }
-$('qrDone').onclick=()=>{
+$('qrDone').onclick=async()=>{
   $('transfer').close()
-  if(page!=='detail')goHome()
+  if(page==='review'&&delivery==='print'&&paymentsActive()&&!submitted){
+    toast('Your print is still ready — tap Print!')
+    return
+  }
+  if(page!=='detail'){
+    await call('payComplete').catch(()=>{})
+    goHome()
+  }
 }
 async function offerDownload(sample=false){
   const modal=$('transfer'),from=page

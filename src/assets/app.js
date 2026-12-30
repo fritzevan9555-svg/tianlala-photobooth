@@ -2,9 +2,6 @@
 let layout='strip', page='home', fullscreen=false, photos=[], sessionDate, edit, filter='Original', saved='', retaking=-1
 let liveStream, sampleRun=false, busy=false, runId=0, audio, galleryOffset=0
 let cameraRetry, cameraWatch, lastActive=Date.now(), submitted=false
-// Temporary local defaults until FluxPay server config is wired up.
-const boothPrices={digital:5000,print:25000}
-const formatRupiah=amount=>'Rp'+Number(amount).toLocaleString('id-ID')
 // This choice belongs to one session. Only the operator's allowPrint setting persists.
 let delivery=null, selectedCopies=1, draftCopies=1
 const hasDeliveryScreen=c=>c.shareMode!=='off'
@@ -124,9 +121,10 @@ function paintHome(c,skipPoster=false) {
   $('choosePrint').disabled=!c.allowPrint||c.fixed==='vstrip'
   $('printSoon').hidden=c.allowPrint
   $('printDescription').textContent=!c.allowPrint?'Printing is temporarily unavailable.':c.fixed==='vstrip'?'Strip is available for digital only.':'Get a 4 × 6 print and a digital copy.'
-  $('printPrice').textContent=formatRupiah(boothPrices.print)+' / sheet'
-  $('digitalPrice').textContent=formatRupiah(boothPrices.digital)
-  $('changeDelivery').hidden=poster||velvet||previewing||!(ask?['poster','velvet'].includes(c.artMode):hasDeliveryScreen(c))
+  $('printPrice').textContent=formatRupiah(payPrices().print)+' / sheet'
+  $('digitalPrice').textContent=formatRupiah(payPrices().digital)
+  $('printPrice').hidden=$('digitalPrice').hidden=!paymentsActive()
+  $('changeDelivery').hidden=poster||velvet||previewing||!!paidSession||!(ask?['poster','velvet'].includes(c.artMode):hasDeliveryScreen(c))
   $('deliveryDot').hidden=$('deliveryStat').hidden=previewing||c.shareMode==='off'||ask
   const digital=!c.allowPrint||delivery==='digital'
   const copySuffix=!digital&&delivery==='print'?' · '+selectedCopies+' cop'+(selectedCopies===1?'y':'ies'):''
@@ -150,10 +148,15 @@ function goHome() {
   clearPlayback()
   clearTransfer()
   delivery=null
+  paidSession=null
   selectedCopies=1
   draftCopies=1
+  stopPayTimers()
   if($('copyPicker').open)$('copyPicker').close()
+  if($('payment').open)$('payment').close()
+  if($('bypass').open)$('bypass').close()
   call('resetMedia',{digitalOnly:!config.allowPrint})
+  call('endSession',{reason:'reset'}).catch(()=>{})
   if(isMotion()||layout==='vstrip')layout='strip'
   photos=[];edit=null;retaking=-1;saved='';busy=false
   $('retakes').replaceChildren();$('filters').replaceChildren()
@@ -183,7 +186,7 @@ function paintCopies(){
       const b=document.createElement('button')
       b.type='button';b.setAttribute('role','radio');b.dataset.copies=String(n)
       const count=document.createElement('strong');count.textContent=String(n)
-      const price=document.createElement('span');price.textContent=formatRupiah(boothPrices.print*n)
+      const price=document.createElement('span');price.textContent=formatRupiah(payPrices().print*n)
       b.append(count,price)
       b.onclick=()=>{draftCopies=n;paintCopies()}
       list.append(b)
@@ -194,12 +197,14 @@ function paintCopies(){
     const active=n===draftCopies
     b.setAttribute('aria-checked',String(active))
     b.tabIndex=active?0:-1
-    b.lastChild.textContent=formatRupiah(boothPrices.print*n)
+    b.lastChild.textContent=formatRupiah(payPrices().print*n)
+    b.lastChild.hidden=!paymentsActive()
   }
-  const total=formatRupiah(boothPrices.print*draftCopies)
-  $('copyBreakdown').textContent=draftCopies+' cop'+(draftCopies===1?'y':'ies')+' × '+formatRupiah(boothPrices.print)
+  const total=formatRupiah(payPrices().print*draftCopies)
+  $('copyBreakdown').parentElement.hidden=!paymentsActive()
+  $('copyBreakdown').textContent=draftCopies+' cop'+(draftCopies===1?'y':'ies')+' × '+formatRupiah(payPrices().print)
   $('copyTotal').textContent=total
-  $('copyConfirm').textContent='Continue · '+total
+  $('copyConfirm').textContent=paymentsActive()?'Pay '+total:'Continue · '+draftCopies+' cop'+(draftCopies===1?'y':'ies')
 }
 function openCopyPicker(){
   draftCopies=1
@@ -218,7 +223,8 @@ $('copyConfirm').onclick=()=>{
   lastActive=Date.now()
   const copies=draftCopies
   $('copyPicker').close()
-  confirmPrintDelivery(copies)
+  if(paymentsActive())openPaymentCheckout('print',copies)
+  else confirmPrintDelivery(copies)
 }
 $('copyPicker').onkeydown=e=>{
   if(e.key>='1'&&e.key<='5'){
@@ -239,6 +245,7 @@ function chooseDelivery(kind){
   if(kind!=='digital'&&!(kind==='print'&&config.allowPrint&&config.fixed!=='vstrip'))return
   lastActive=Date.now()
   if(kind==='print'){openCopyPicker();return}
+  if(paymentsActive()){openPaymentCheckout('digital',1);return}
   delivery='digital'
   selectedCopies=1
   if(config.fixed)pickFrame()
@@ -253,7 +260,7 @@ $('changeDelivery').onclick=()=>{
 $('start').onclick=()=>{if(!document.querySelector('.welcome').hidden)pickFrame()}
 function start(design) {
   if(delivery==='digital'||layout==='vstrip')call('resetMedia',{digitalOnly:true})
-  else if(delivery==='print')call('resetMedia',{digitalOnly:false,copies:selectedCopies})
+  else if(delivery==='print')call('resetMedia',{digitalOnly:false})
   submitted=false
   pickedBeforeCamera=!!design
   photos=[];edit=copyConfig(design||config);filter='Original';saved='';sessionDate=new Date()
@@ -418,6 +425,19 @@ $('captureBack').onclick=()=>{
   if(retaking>=0){stopCamera();review();return}
   const previous=pickedBeforeCamera?edit:null
   const choice=delivery
+  const activePaid=paidSession
+  const activeCopies=selectedCopies
+  if(activePaid){
+    stopCamera()
+    call('resetMedia',{digitalOnly:choice==='digital'})
+    navigate('home')
+    delivery=choice
+    paidSession=activePaid
+    selectedCopies=activeCopies
+    paintHome(config,true)
+    if(previous)pickFrame(previous)
+    return
+  }
   goHome()
   if(previous){
     delivery=choice
@@ -519,7 +539,8 @@ function refreshReview() {
   }
   sharingButtons('sharePhoto','save')
   const qrOnly=!canPrint()&&config.shareMode!=='off'
-  $('save').hidden=qrOnly
+  const awaitPaidPrint=paymentsActive()&&delivery==='print'&&!submitted&&!$('print').hidden
+  $('save').hidden=qrOnly||awaitPaidPrint
   $('discard').hidden=qrOnly||!!saved
   $('sharePhoto').classList.toggle('qr-action',qrOnly||submitted)
   $('saveInfo').textContent=qrOnly?'Scan with your phone to download your album.':saved?'Saved to the gallery.':canPrint()?'Printing also saves a copy.':'Photos are saved on this booth.'
@@ -551,7 +572,10 @@ function review() {
   colors();refreshReview()
   if(config.shareMode!=='off'&&photos.length&&photos.every(s=>liveShots.has(s)))prepareLive(photos)
 }
-$('discard').onclick=()=>$('confirm').showModal()
+$('discard').onclick=()=>{
+  $('confirmText').textContent=paidSession?'This ends your paid session. Ask staff if you need help.':'Unsaved photos and clips will be discarded.'
+  $('confirm').showModal()
+}
 $('discardYes').onclick=()=>{$('confirm').close();goHome()}
 async function saveCopy() {
   if(saved)return
@@ -604,7 +628,7 @@ async function saveCopy() {
 $('save').onclick=async()=>{
   if($('save').hidden)return
   $('review').inert=true
-  try {await saveCopy();goHome();toast('Saved to gallery')}
+  try {await saveCopy();await call('payComplete').catch(()=>{});goHome();toast('Saved to gallery')}
   catch(e){showError(e)}
   finally{$('review').inert=false}
 }
@@ -647,7 +671,8 @@ async function printPreview(input,test=false) {
 }
 $('destination').onchange=()=>{
   const direct=!!$('destination').value
-  $('copies').disabled=guest&&delivery==='print'
+  const lockCopies=delivery==='print'&&(guest||!!paidSession)
+  $('copies').disabled=lockCopies
   $('quantity').hidden=!direct||(guest&&delivery!=='print')
   label($('sendPrint'),'print',direct?'Print':'Open print dialog')
 }
@@ -669,7 +694,11 @@ $('sendPrint').onclick=async()=>{
     if(ok&&page==='review'&&guest){submitted=true;if(config.shareMode==='off')goHome();else refreshReview()}
     toast(ok?'Sent to printer':'Print canceled')
   } catch(error){
-    $('printInfo').textContent=(saved?'Photo saved. ':'')+error.message.replace(/^.*?Error: /,'')
+    const raw=String(error.message||error).replace(/^.*?Error: /,'')
+    const friendly=paidSession&&/too many sheets are waiting/i.test(raw)
+      ?'Printer is busy finishing the last order. Wait a moment and tap Print again — your payment is saved.'
+      :raw
+    $('printInfo').textContent=(saved?'Photo saved. ':'')+friendly
     if(!guest&&$('settings').open)refreshPrintHold()
   }
   finally{controls.forEach(el=>el.disabled=false);printing=false;lastActive=Date.now()}
@@ -776,6 +805,7 @@ async function init() {
     await Promise.all([sheetImage.decode(),document.fonts.load('700 54px Marker'),document.fonts.load('700 50px Display'),document.fonts.ready])
     demoShots=Array.from({length:6},(_,i)=>sample(i))
     await loadConfig()
+    await refreshPayInfo(false)
     if(!pinAccess){
       guest=config.guest
       await call('guest',guest)
@@ -792,7 +822,7 @@ for (const event of ['pointerdown','keydown','input','wheel'])window.addEventLis
   lastActive=Date.now();$('idleNotice').hidden=true
 },true)
 function idleCheck() {
-  if(pinDialog.open||operatorActive)return
+  if(pinDialog.open||operatorActive||$('payment').open||$('bypass').open)return
   const welcome=page==='home'&&!studio?.beforeCamera&&(!$('velvet').hidden||!$('poster').hidden||!delivery&&!['poster','velvet'].includes(config.artMode))
   if(!guest||busy||printing||$('review').inert||$('motion').inert||welcome){
     lastActive=Date.now();return

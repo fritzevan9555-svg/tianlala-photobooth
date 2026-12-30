@@ -79,6 +79,7 @@ async function operatorTool(target){
     return
   }
   guest=false
+  if(target==='bypass'){openBypassDialog();return}
   if(target==='settings')settings()
   if(target==='gallery')await gallery()
 }
@@ -158,6 +159,7 @@ $('operatorBtn').onclick=()=>requirePin('menu')
 $('changePin').onclick=()=>requirePin('change')
 $('opGallery').onclick=()=>operatorTool('gallery')
 $('opSettings').onclick=()=>operatorTool('settings')
+$('opBypass').onclick=()=>operatorTool('bypass')
 $('opWindow').onclick=()=>operatorTool('window')
 for(const event of ['pointerdown','keydown','input','wheel'])window.addEventListener(event,()=>{
   if(!operatorActive)return

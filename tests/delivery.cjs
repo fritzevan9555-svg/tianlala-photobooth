@@ -46,7 +46,7 @@ async function check(){
     await click('choosePrint')
     assert(await visible('copyPicker'))
     await w.locator('#copyChoices [data-copies="3"]').click()
-    assert.equal((await w.textContent('#copyTotal')).trim(),'Rp75.000')
+    assert.equal((await w.textContent('#copyConfirm')).trim(),'Continue · 3 copies')
     await shot('delivery-copies')
     await click('copyConfirm')
     assert(await visible('layouts'))

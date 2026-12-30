@@ -151,5 +151,6 @@ body:not(.signature) .stats{flex-wrap:wrap;gap:8px}
   .delivery-options strong{font-size:5.7cqw}
   .delivery-copy{font-size:clamp(15px,2.9cqw,32px);margin:1.3cqw 0 0}
   .delivery-arrow{position:absolute;right:5cqw;top:32%;width:8.5cqw}
+  .delivery-price{font-size:clamp(16px,2.8cqw,30px);margin:1.6cqw 0 0}
   #printSoon{font-size:clamp(15px,3cqw,32px)}
 }

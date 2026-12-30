@@ -1,0 +1,74 @@
+/* FluxPay QRIS checkout, operator bypass, and Payments settings tab. */
+#payment{width:min(92vw,520px);text-align:center}
+.pay-body{display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:18px;padding-bottom:20px}
+.pay-sandbox{
+  display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border-radius:999px;
+  background:#fff0c2;color:#6c4200;border:1px solid #e0a72e;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+}
+#payPlan{font-size:15px;font-weight:700;color:var(--muted,#625e59)}
+#payAmount{font:800 clamp(32px,4.5vw,44px)/1.05 Display,DM,sans-serif;letter-spacing:-.04em;color:var(--ink,#211f1e);font-variant-numeric:tabular-nums}
+#payFeeNote{font-size:12px;color:var(--muted,#625e59);margin-top:-8px}
+/* Pure white quiet zone with zero filters or glows so phone scanners lock on fast. */
+#payQrBox{
+  background:#fff;border:2px solid #dfd7c8;border-radius:18px;padding:12px;
+  display:grid;place-items:center;box-shadow:none;
+}
+#payQrImg{display:block;width:min(64vw,268px);height:auto;aspect-ratio:1;image-rendering:pixelated;filter:none}
+#payMeta{display:flex;align-items:center;justify-content:center;gap:12px;font-size:14px;font-weight:700;color:var(--muted,#625e59);font-variant-numeric:tabular-nums}
+#payCountdown{
+  padding:3px 10px;border-radius:999px;background:var(--cream,#f3efe7);color:var(--ink,#211f1e);
+}
+#payStatus{font-size:15px;font-weight:650;min-height:22px;color:var(--ink,#211f1e);text-wrap:balance}
+#payStatus.paid{color:#157347}
+#payStatus.error{color:#a02d1d}
+#payStaffBtn{margin-right:auto;opacity:.72}
+#payStaffBtn:hover:enabled{opacity:1}
+#payment .modal-foot{flex-wrap:wrap}
+
+#bypass{width:min(92vw,520px)}
+.bypass-body{display:flex;flex-direction:column;gap:16px;padding-top:18px;padding-bottom:22px}
+.bypass-group{display:flex;flex-direction:column;gap:8px}
+.bypass-group>span{font-size:14px;font-weight:750;color:var(--muted,#625e59)}
+.bypass-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bypass-seg button,#bypassCopies button{
+  min-height:48px;border-radius:14px;border:1.5px solid #d5cabd;background:#fffdfa;
+  color:var(--ink,#241f19);font-weight:700;padding:0 12px;
+}
+.bypass-seg button[aria-pressed=true],#bypassCopies button[aria-pressed=true]{
+  border-color:var(--red,#db301e);box-shadow:inset 0 0 0 2px var(--red,#db301e);
+  background:color-mix(in srgb,var(--red,#db301e) 10%,#fffdfa);color:var(--red,#db301e);
+}
+.signature .bypass-seg button[aria-pressed=true],.signature #bypassCopies button[aria-pressed=true]{
+  border-color:var(--wine,#5b0d16);box-shadow:inset 0 0 0 2px var(--wine,#5b0d16);
+  background:#f8e6c1;color:var(--wine,#5b0d16);
+}
+#bypassCopies{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+
+/* Settings -> Payments tab */
+.pay-card{padding:14px 18px;border-radius:16px;background:var(--cream,#f3efe7);display:flex;flex-direction:column;gap:10px}
+.pay-status-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;font-weight:650}
+.pay-pill{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;background:#e4dfd5;color:#3d352e}
+.pay-pill.live,.pay-pill.paid,.pay-pill.cash{background:#d7f3e3;color:#125934}
+.pay-pill.sandbox,.pay-pill.paid_late,.pay-pill.pending{background:#fff0c2;color:#6c4200}
+.pay-pill.off,.pay-pill.cancelled,.pay-pill.expired,.pay-pill.failed,.pay-pill.crash_interrupted,.pay-pill.abandoned_reset,.pay-pill.abandoned_crash{background:#f8dedb;color:#8e2116}
+.pay-pill.comp{background:#e1e8fb;color:#23448c}
+.pay-recent{display:flex;flex-direction:column;gap:8px;max-height:240px;overflow-y:auto;padding-right:4px}
+.pay-row{
+  display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.85fr) auto auto;gap:10px;align-items:center;
+  padding:9px 12px;border-radius:12px;border:1px solid var(--faint,#e3dfd6);background:#fff;font-size:13px;font-variant-numeric:tabular-nums;
+}
+.pay-row strong{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pay-row small{display:block;font-size:11px;color:var(--muted,#625e59)}
+.pay-webhook{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:#fff;border:1px solid var(--faint,#e3dfd6);padding:8px 10px;border-radius:10px;user-select:all;word-break:break-all}
+#operatorMenu #opBypass{border-color:#ffd37366;color:#ffe6aa}
+#paymentsTab details{padding:12px 14px;border:1px solid var(--faint,#e3dfd6);border-radius:12px}
+#paymentsTab details[open]{display:flex;flex-direction:column;gap:10px}
+@media(max-height:660px){
+  #payQrImg{width:min(48vw,200px)}
+  .pay-body{gap:9px;padding-top:12px;padding-bottom:12px}
+}
+@media(max-width:625px){
+  .pay-row{grid-template-columns:1fr auto;gap:4px 8px}
+  .tabs{flex-wrap:wrap;border-radius:14px}
+  .tabs button{flex:1 1 30%;min-height:40px;font-size:13px}
+}
