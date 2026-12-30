@@ -16,7 +16,7 @@ Flashbox is a Windows photo booth built for Tianlala Serpong. Guests can retake 
 
 > **[What’s new in 1.4.2](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/tag/v1.4.2)**
 >
-> If the camera freezes during a retake, Flashbox keeps the original photo and its live GIF. Reconnect the camera and tap **Continue** to finish the session.
+> If the camera freezes during a retake, Flashbox keeps the original photo and its live GIF. Reconnect the camera, tap **Try again** if needed, then choose **Retake photo** when the preview returns.
 >
 > Direct printing now ignores completed jobs in the Windows queue and pauses if Windows can’t confirm the printer’s status. If a print stalls, check the tray and queue before opening **Settings → Devices → Review interrupted print**.
 
