@@ -67,7 +67,7 @@ test('ambiguous automatic selection never silently chooses between two SELPHY qu
       guest=true
       config={...copyConfig(defaults),guest:true,pickPrinter:'auto',sampleMode:true}
       start()
-      photos=demoShots.slice(0,3)
+      photos=demoShots.slice(0,6)
       review()
       await printPreview($('result'))
       return $('printer').open
