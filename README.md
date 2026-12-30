@@ -14,6 +14,12 @@
 
 Flashbox is a Windows photo booth built for Tianlala Serpong. Guests can retake a single shot, decorate a strip, print a copy for each friend and save the whole session to a phone. Capture, editing and printing work offline. The official Windows release connects to the shared Serpong download service automatically, so guests can use mobile data.
 
+> **[What’s new in 1.4.2](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/tag/v1.4.2)**
+>
+> If the camera freezes during a retake, Flashbox keeps the original photo and its live GIF. Reconnect the camera and tap **Continue** to finish the session.
+>
+> Direct printing now ignores completed jobs in the Windows queue and pauses if Windows can’t confirm the printer’s status. If a print stalls, check the tray and queue before opening **Settings → Devices → Review interrupted print**.
+
 ## Your first event
 
 1. **Install.** Run [Flashbox-Setup.msi](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Setup.msi) and open the desktop shortcut. For portable use, extract the [entire ZIP](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Windows.zip) and open `Flashbox\Flashbox.exe`. Keep the folder together. Choose one method per PC.
