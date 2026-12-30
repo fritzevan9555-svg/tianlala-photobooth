@@ -1,4 +1,4 @@
-TIANLALA PHOTOBOOTH  /  FLASHBOX 1.4.2
+TIANLALA PHOTOBOOTH  /  FLASHBOX 1.4.3
 Windows x64  •  Operator guide
 
 GET STARTED
@@ -107,7 +107,9 @@ Settings > Sharing
 
    When QR sharing is enabled, let guests know the booth captures a short
    silent clip around each shutter press. Each approved shot gets a 1.5 second
-   GIF. One 1280 × 720 video combines the same clips in order. Retaking a shot
+   GIF at up to 960 × 540. Flashbox adjusts the resolution of larger GIFs to
+   fit the full album within the QR limit. Existing GIFs keep their original
+   quality. One 1280 × 720 video combines the clips in order. Retaking a shot
    also replaces its clip. The camera never needs microphone access. Turn QR
    sharing off to capture stills only. Sample mode simulates movement.
 
@@ -115,8 +117,8 @@ Save to phone
    Each code opens a single session for 15 minutes. Anyone with the code can
    select individual files or download the whole ZIP. Keep the code private.
    New albums include the finished layout, unframed pictures, one GIF per
-   photo and one combined video. Preparing the album takes a few
-   seconds to prepare. Older saves and items saved with sharing off may
+   photo and one combined video. Preparing the album takes a few seconds.
+   Older saves and items saved with sharing off may
    have one file only.
    Each new code is independent. Downloaded copies remain on guests' devices.
    Press Finish after scanning. If delivery fails, use Gallery later to retry.
@@ -183,11 +185,15 @@ can report normal status even with a disconnected printer or empty paper tray.
 
 Test camera opens a live preview without recording or saving photos. The
 measured frame rate reflects preview delivery on this PC. The test reports
-disconnects, a stalled feed, slow video and resolution below 720p. Start at
-1080p. Try 720p if the feed is unstable. 4K requires adequate camera, cable
-and PC performance. The actual resolution can differ from the preference.
-The preference stays on this PC when transferring designs. It affects the
-source image. Saved video, GIF and print dimensions stay the same.
+disconnects, a stalled feed, slow video and the delivered resolution.
+Highest available · Auto requests the largest native mode, including 4K or
+higher. For 4K UHD check for 3840 × 2160 in the test. If the feed stalls,
+check the USB connection or choose a lower resolution. Preferences stay on
+this PC when transferring designs. Older 1080p defaults switch to Auto.
+Individual QR photos use the captured dimensions whenever they fit. Large
+albums use stronger JPEG compression before reducing the image size to meet
+the 16 MiB transfer limit. Print layouts and video keep their own dimensions.
+GIF dimensions depend on the available space in the album.
 
 Flashbox waits for new camera frames before enabling the shutter and taking
 each picture. After a disconnect, completed shots in the current strip or

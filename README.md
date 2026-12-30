@@ -14,16 +14,16 @@
 
 Flashbox is a Windows photo booth built for Tianlala Serpong. Guests can retake a single shot, decorate a strip, print a copy for each friend and save the whole session to a phone. Capture, editing and printing work offline. The official Windows release connects to the shared Serpong download service automatically, so guests can use mobile data.
 
-> **[What’s new in 1.4.2](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/tag/v1.4.2)**
+> **[What’s new in 1.4.3](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/tag/v1.4.3)**
 >
-> If the camera freezes during a retake, Flashbox keeps the original photo and its live GIF. Reconnect the camera, tap **Try again** if needed, then choose **Retake photo** when the preview returns.
+> **Sharper live GIFs.** New loops export at up to 960 × 540, four times the previous pixel count. A shared color palette keeps backgrounds steady. Larger albums can use smaller GIFs to keep all 15 frames in each loop.
 >
-> Direct printing now ignores completed jobs in the Windows queue and pauses if Windows can’t confirm the printer’s status. If a print stalls, check the tray and queue before opening **Settings → Devices → Review interrupted print**.
+> **Higher-resolution photos.** Choose **Highest available · Auto** to request the camera’s largest native size, including 4K on supported hardware. Check **Test camera** for the resolution the camera delivers.
 
 ## Your first event
 
 1. **Install.** Run [Flashbox-Setup.msi](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Setup.msi) and open the desktop shortcut. For portable use, extract the [entire ZIP](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Windows.zip) and open `Flashbox\Flashbox.exe`. Keep the folder together. Choose one method per PC.
-2. **Check the camera and printer.** Open Settings with **Ctrl + ,**. In **Devices**, select your camera and press **Test camera**. Choose your printer by name, set the matching paper in Windows and check a **Test print** on real media.
+2. **Check the camera and printer.** Open Settings with **Ctrl + ,**. In **Devices**, select your camera, choose **Highest available · Auto** and press **Test camera**. For 4K UHD, look for **3840 × 2160** in the live readout. Choose your printer by name, set the matching paper in Windows and check a **Test print** on real media.
 3. **Try the QR.** Go to **Sharing → Test QR** with the booth online. Turn off Wi-Fi on your phone and scan the test card. The release connects on this first test or the first mobile transfer. No pairing file or operator login is needed.
 4. **Take a strip.** Press **Click to Start → Strip → Choose a frame → Open camera → Take photos**. Use the thumbnails to retake a shot. Choose **Stickers & more**, then **Apply**. Try **Save to phone** and **Print** before opening the booth.
 
@@ -39,10 +39,12 @@ A three-shot strip gives guests **eight downloads**. Tap any thumbnail to previe
 | --- | --- |
 | `Booth.jpg` | The finished strip with the chosen frame and stickers |
 | `Photo-01.jpg` through `Photo-03.jpg` | Each approved photo without the frame |
-| `Live-01.gif` through `Live-03.gif` | A live 1.5-second loop for each shot |
+| `Live-01.gif` through `Live-03.gif` | A live 1.5-second loop for each shot, up to 960 × 540 in version 1.4.3 |
 | `Video.mp4` | All three live moments in order, in one silent 4.5-second video |
 
 **Every photo layout includes motion in the QR album.** Choose Strip, Grid or Single. With QR sharing enabled, the camera captures a short burst around each shutter press. The still and its loop are replaced together on a retake. Tap **Save to phone** to open the album. A single photo gives four files and a four-shot grid gives ten. The video can fall back to WebM.
+
+**Individual photo quality.** Each JPEG keeps its capture dimensions when it fits the 16 MiB QR album. Flashbox tries stronger JPEG compression before reducing photo dimensions. Print layouts and video keep their own output sizes. Photos and GIFs from older sessions retain their original quality.
 
 **Scan within 15 minutes.** Anyone with the link can access this session until it expires. After that, an operator can open the local Gallery and offer a new code. Older saves and sessions made with QR sharing off may contain only the finished file.
 
@@ -72,6 +74,8 @@ In **Settings → Frames → Templates & stickers**, choose from **120 frames**,
 For a custom frame, use a PNG with transparent openings. Preview the crop, especially near the edges and center cut. **Booth → Export design** creates a `.flashbox` file for other PCs. Each booth keeps its own hardware choices, guest permissions, gallery and connection.
 
 ## Before opening the booth
+
+If a camera freezes mid-retake, Flashbox keeps the original photo and live GIF. Reconnect the camera, tap **Try again** if needed and choose **Retake photo** when the preview returns. If a print stalls, check the tray and queue before opening **Settings → Devices → Review interrupted print**.
 
 - [ ] Check focus, lighting and framing. A supported webcam, a camera in USB streaming mode or an HDMI capture device must appear as a Windows video source.
 - [ ] Print a real sheet. Confirm color, margins and cut position. Check the queue before retrying a stalled print.

@@ -152,6 +152,8 @@ async function main(){
       for(let n=1;n<=count;n++){
         assert(all['Photo-0'+n+'.jpg'])
         const [gif]=await probe('Live-0'+n+'.gif')
+        assert.equal(gif.width,960)
+        assert.equal(gif.height,540)
         assert.equal(gif.nb_frames,'15')
         assert.equal(+gif.duration,1.5)
       }
@@ -172,6 +174,9 @@ async function main(){
       assert.equal(await phone.locator('#items button').count(),Object.keys(all).length)
       for(const [i,key] of Object.keys(all).entries()){
         await phone.locator('#items button').nth(i).click()
+        if(key.endsWith('.gif')){
+          await phone.waitForFunction(()=>document.querySelector('#pic').naturalWidth===960)
+        }
         if(key==='Video.mp4'){
           await phone.evaluate(()=>document.querySelector('video').play())
           await phone.waitForFunction(()=>document.querySelector('video').currentTime>.1)

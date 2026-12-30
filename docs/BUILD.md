@@ -26,11 +26,11 @@ To check a release download in PowerShell, compare the full result of `Get-FileH
 
 ## Run the checks
 
-Build first. Run tests sequentially from the project root. They share output locations. The media test requires `ffprobe` on PATH and a Playwright Chromium headless shell. Set `FLASHBOX_TEST_BROWSER` to its executable path if needed.
+Build first. Run tests sequentially from the project root. They share output locations. The media test requires `ffprobe` on PATH and a Playwright Chromium headless shell. Set `FLASHBOX_TEST_BROWSER` to its executable path if needed. The GIF quality test uses `ffmpeg` to decode a moving resolution chart and checks that a high-motion grid fits in one QR album.
 
 ~~~powershell
 $ErrorActionPreference = 'Stop'
-foreach ($suite in 'booth','editor','themes','frame-proof','devices','rollout','pairing','cloud','media','guest','camera-faults','printer-faults','direct-print','print-recovery','print-orientation','booth-soak') {
+foreach ($suite in 'booth','editor','themes','frame-proof','devices','rollout','pairing','cloud','gif-quality','media','guest','camera-resolution','camera-faults','printer-faults','direct-print','print-recovery','print-orientation','booth-soak') {
     node "tests/$suite.cjs"
     if ($LASTEXITCODE) { throw "Failed $suite" }
 }
@@ -38,6 +38,8 @@ node tests/reliability.cjs --fast
 ~~~
 
 The packaged `--self-test` mode uses Chromium's synthetic camera, a simulated printer list, simulated paper settings and PDF output. The direct print tests run the production handler with substitute Windows and Electron responses. The rollout test installs a copy and a shortcut inside its own test directory. The cloud tests use Miniflare. For timed countdowns, drop `--fast`. Set `FLASHBOX_CYCLES` to change the number of sessions.
+
+**Camera resolution.** The resolution test checks automatic mode, driver fallback, saved manual choices and four synthetic 3840 × 2160 individual JPEGs in a ten-file QR album. On a booth PC, use **Settings → Devices → Test camera** to confirm the actual stream dimensions and frame rate.
 
 **Camera and printer checks.** The orientation test needs Poppler's `pdftoppm` on PATH. It measures image coverage and rotation on portrait and landscape PDFs for two paper sizes. The accelerated soak uses Chromium's synthetic camera, a simulated queue and one PDF per session. It attempts a second simultaneous print and checks that the camera tracks close and the app returns home. Set `FLASHBOX_SOAK_CYCLES` to change the default 100 sessions. It leaves synthetic JPEGs and a report under `tests/results/soak-*`. Monitor disk space on longer runs.
 
@@ -90,7 +92,7 @@ Run `node prepare-mobile.cjs YOUR-SUBDOMAIN` with the workers.dev subdomain labe
 | --- | --- |
 | [main](../src/main.cjs) · [preload](../src/preload.cjs) | Windows app, guest restrictions, gallery, printing and installation |
 | [editor](../src/assets/editor.js) · [templates](../src/assets/templates.js) · [stickers](../src/assets/stickers.js) | Photo layout and artwork |
-| [motion](../src/assets/motion.js) · [album](../src/album.cjs) | Recording, recaps, album assembly and checks |
+| [motion](../src/assets/motion.js) · [GIF encoder](../src/assets/gif-worker.js) · [album](../src/album.cjs) | Recording, live loops, recaps, album assembly and checks |
 | [sharing](../src/sharing.cjs) · [Worker](../src/service/worker.mjs) · [phone](../src/service/phone.js) | Pairing, uploads, local sharing, expiry and downloads |
 | [catalog](../src/catalog.cjs) · [preflight](../src/preflight.cjs) · [health](../src/health.cjs) | Device guide, driver status, print queue and disk checks |
 

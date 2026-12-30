@@ -6,7 +6,6 @@ const {randomUUID} = require('node:crypto')
 const {pathToFileURL} = require('node:url')
 const {powerSaveBlocker,safeStorage}=require('electron')
 const {Downloads}=require('./sharing.cjs')
-const {GIFEncoder,quantize,applyPalette}=require('./vendor/gifenc.cjs')
 const {log,logFile,within,queryPrinters,inspectPrinter,freeSpace}=require('./health.cjs')
 const catalog=require('./catalog.cjs')
 const {preflight,summarize}=require('./preflight.cjs')
@@ -37,7 +36,7 @@ const downloads=new Downloads({root:app.getPath('userData'),testing,safeStorage,
   activation:require('node:fs').existsSync(path.join(__dirname,'activation.json'))?require('./activation.json'):null,
   readFile:name=>name===testCard?fs.readFile(path.join(__dirname,'assets','qr-check.jpg')):name.endsWith('.zip')?readBundle(name.slice(0,-4)):readMedia(name)})
 const currentFiles=new Set()
-let mediaSession=0, encoding=false
+let mediaSession=0
 function resetMedia(){
   mediaSession++
   downloads.cancel()
@@ -105,7 +104,7 @@ async function bundleInfo(name){
   if(generation!==mediaSession)throw Error('Session ended')
   if(!buf)return null
   const items=albums.unpack(buf)
-  return {stills:items['Loop.gif']||items['Live-01.gif']?null:Object.keys(items).filter(k=>k.startsWith('Photo-')).map(k=>'data:image/jpeg;base64,'+items[k].toString('base64'))}
+  return {bytes:buf.length,stills:items['Loop.gif']||items['Live-01.gif']?null:Object.keys(items).filter(k=>k.startsWith('Photo-')).map(k=>'data:image/jpeg;base64,'+items[k].toString('base64'))}
 }
 async function addRecap({name,clips}){
   checkSession(name)
@@ -123,24 +122,6 @@ async function savePhoto(input) {
   if (bytes[0] !== 255 || bytes[1] !== 216 || !(w === 600 && h === 1800 || w === 1800 && h === 1200))
     throw Error('The photo size is invalid.')
   return saveMedia(bytes,'jpg',null,input.album)
-}
-async function encodeGif(frames){
-  if(encoding||!Array.isArray(frames)||![15,30].includes(frames.length))throw Error('Try recording a new GIF.')
-  const sessionId=mediaSession
-  encoding=true
-  try{
-    const gif=GIFEncoder()
-    for(const frame of frames){
-      if(sessionId!==mediaSession)throw Error('Canceled.')
-      if(!(frame instanceof Uint8ClampedArray)||frame.length!==480*270*4)throw Error('Invalid GIF frame.')
-      const palette=quantize(frame,192,{format:'rgb444'})
-      if(palette.length===1)palette.push(palette[0])
-      gif.writeFrame(applyPalette(frame,palette,'rgb444'),480,270,{palette,delay:100,repeat:0})
-      await new Promise(resolve=>setImmediate(resolve))
-    }
-    gif.finish()
-    return gif.bytes()
-  }finally{encoding=false}
 }
 async function saveClip({ext,bytes,poster,album}){
   if(!(bytes instanceof Uint8Array)||bytes.length<30||bytes.length>32*1024*1024)throw Error('Recording empty or too large.')
@@ -304,7 +285,6 @@ async function request(event, command, value) {
       return app.getLoginItemSettings().openAtLogin
     }
     case 'save': return savePhoto(value)
-    case 'gif': return encodeGif(value)
     case 'saveClip': return saveClip(value)
     case 'resetMedia': resetMedia();return
     case 'cancelShare':downloads.cancel();return

@@ -117,6 +117,8 @@ function paintHome(c,skipPoster=false) {
   choose(c.fixed||layout,c)
 }
 function goHome() {
+  gifSession.abort()
+  gifSession=new AbortController()
   liveShots=new WeakMap()
   stopCamera()
   releaseEditor()
@@ -157,9 +159,20 @@ function stopCamera() {
 }
 async function openCamera(id,recordAudio=false,preferredHeight=config.cameraHeight) {
   let expired=false, timer
-  const height=[480,720,1080,2160].includes(preferredHeight)?preferredHeight:1080
-  const width=height===480?640:height*16/9
-  const request=navigator.mediaDevices.getUserMedia({video:{...(id?{deviceId:{exact:id}}:{}),width:{ideal:width},height:{ideal:height},frameRate:{ideal:30}},audio:recordAudio})
+  const device=id?{deviceId:{exact:id}}:{}
+  const manual=[480,720,1080,1440,2160].includes(preferredHeight)
+  const mode=height=>({width:{ideal:height===480?640:height*16/9},height:{ideal:height}})
+  // Ideals above normal sensor sizes rank native modes by resolution. Avoid
+  // a frame-rate target in Auto so a 4K/15 camera can outrank its 1080p/30 mode.
+  const preferred=manual?{...mode(preferredHeight),frameRate:{ideal:30}}:
+    {width:{ideal:16384},height:{ideal:16384},resizeMode:{exact:'none'}}
+  const acquire=video=>navigator.mediaDevices.getUserMedia({video:{...device,...video},audio:recordAudio})
+  const request=acquire(preferred).catch(error=>{
+    if(expired||manual||!['OverconstrainedError','NotReadableError','AbortError'].includes(error.name))throw error
+    // Some virtual devices require scaling, or fail to start at peak bandwidth.
+    // Never switch devices, change audio, or retry a denied permission prompt.
+    return acquire(mode(error.name==='OverconstrainedError'?2160:1080))
+  })
   request.then(stream=>{if(expired)stream.getTracks().forEach(t=>t.stop())},()=>{})
   const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{expired=true;reject(Error('Camera setup timed out'))},12000)})
   try{return await Promise.race([request,timeout])}
@@ -426,14 +439,10 @@ async function saveCopy() {
     const old=status.textContent
     status.textContent='Preparing live photos…'
     try{
-      album.live=await makeLiveAlbum(selected,valid)
+      const live=await makeLiveAlbum(selected,valid)
+      await fitLiveAlbum(live,album,uri,selected,valid)
       if(!valid())throw Error('Session ended.')
-      const motion=album.live.video.length+album.live.gifs.reduce((sum,b)=>sum+b.length,0)
-      const size=()=>motion+Math.ceil((uri.length+album.stills.reduce((n,s)=>n+s.length,0))*.75)+2048
-      for(const limit of [1920,1440,960,640]){
-        if(size()<16*1024*1024)break
-        album.stills=selected.map(s=>shotJPEG(s,limit,.8))
-      }
+      album.live=live
     }catch(e){
       if(!valid())throw e
       toast('Live clips unavailable. Saving the photos.')
@@ -442,6 +451,7 @@ async function saveCopy() {
       else status.textContent=old
     }
   }
+  if(album&&!album.live)fitAlbumPhotos(album,photos,albumBudget-Math.ceil(uri.length*.75))
   saved=await call('save',{uri,album})
   refreshReview()
 }

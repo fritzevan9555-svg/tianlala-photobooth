@@ -3,7 +3,7 @@ const homeDefaults={brand:'TIANLALA',cta:'Click to Start',greeting:'Strike a',hi
 homeDefaults.skin='match'
 const defaults={...homeDefaults,eventName:'',dateOn:true,frame:29,border:35,curve:0,logo:null,overlays:{},devices:'',pickPrinter:'auto',delay:3,stripCount:3,flip:true,sounds:true,sampleMode:false,allowEdit:true,allowPrint:true}
 Object.assign(defaults,{idleSeconds:120,guest:false,shareMode:'auto',adapter:'',ssid:'',duration:5,microphone:false})
-Object.assign(defaults,{templates:{},stickers:{},frameArt:true,cameraHeight:1080})
+Object.assign(defaults,{templates:{},stickers:{},frameArt:true,cameraHeight:0})
 applyTheme(defaults,defaults.frame)
 let config={...defaults}, draft, db, previewing=false, guest=false, demoShots=[], setupStream=null, setupTicket=0
 let loginEnabled=false
@@ -57,6 +57,11 @@ async function loadConfig() {
   })
   if (!data)return
   migrateFormat(data)
+  // Older profiles saved the 1080p default even when only the design changed.
+  // Keep explicit lower modes and any manual choice made with the new selector.
+  if(!data.resolutionVersion&&data.cameraHeight===1080)data.cameraHeight=0
+  if(![0,480,720,1080,1440,2160].includes(data.cameraHeight))data.cameraHeight=0
+  delete data.resolutionVersion
   delete data.microphone
   delete data.duration
   for(const k of ['logo','background','startLogo']) if(data[k]) data[k]=await decodeImage(data[k])
@@ -68,7 +73,7 @@ function storeConfig(c) {
     const tx=db.transaction('preferences','readwrite')
     tx.oncomplete=()=>resolve()
     tx.onabort=()=>reject(tx.error)
-    tx.objectStore('preferences').put(serialized(c),'settings')
+    tx.objectStore('preferences').put({...serialized(c),resolutionVersion:1},'settings')
   })
 }
 function fillSelect(el,entries) {
@@ -130,8 +135,13 @@ function monitorTest(ticket,v,track) {
     if(now-last>5500)return testFailed(ticket,'Video stopped arriving. Check the USB connection or close other camera apps, then retry.')
     if(now-then<1500||!v.videoWidth)return
     const rate=Math.round(1000*(count-frames)/(now-then))
-    const note=rate<1?'Waiting for video…':rate<15?'Slow feed':v.videoHeight<720?'Below 720p':'Live'
-    $('deviceMsg').textContent=note+' · '+v.videoWidth+' × '+v.videoHeight+' · '+rate+' fps · '+track.label
+    const w=v.videoWidth,h=v.videoHeight
+    const requested=draft.cameraHeight
+    const uhd=w>=3840&&h>=2160
+    const below=requested===2160?!uhd:requested&&h<requested
+    const note=rate<1?'Waiting for video…':rate<15?'Slow feed':below?'Below selected resolution':h<720?'Below 720p':'Live'
+    const mode=w>=7680&&h>=4320?'8K · ':uhd?'4K · ':''
+    $('deviceMsg').textContent=note+' · '+mode+w+' × '+h+' · '+rate+' fps · '+track.label
     $('deviceMsg').classList.toggle('problem',note!=='Live')
     frames=count;then=now
   },500)

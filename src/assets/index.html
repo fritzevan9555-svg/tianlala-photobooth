@@ -182,9 +182,10 @@
         <div id="cameraTab" class="panel" hidden>
           <div class="row pair">
             <label>Camera<select id="devices"></select></label>
-            <label>Preferred resolution<select id="cameraHeight"><option value="480">480p</option><option value="720">720p · HD</option><option value="1080">1080p · Full HD</option><option value="2160">2160p · 4K</option></select></label>
+            <label>Camera resolution<select id="cameraHeight"><option value="0">Highest available · Auto</option><option value="2160">2160p · 4K</option><option value="1440">1440p · QHD</option><option value="1080">1080p · Full HD</option><option value="720">720p · HD</option><option value="480">480p</option></select></label>
           </div>
           <p class="hint" id="cameraHardware" role="status"></p>
+          <p class="hint">Auto uses the highest native mode the camera offers, including 4K. Test the camera to see the actual resolution and frame rate.</p>
           <div class="row"><button type="button" class="secondary" id="testCamera">Test camera</button><button type="button" class="plain" id="cameraSettings">Windows cameras</button></div>
           <video id="testFeed" muted playsinline hidden></video><p id="deviceMsg" role="status" class="hint"></p>
           <label>Printer<select id="pickPrinter"></select></label>

@@ -66,26 +66,52 @@ function videoSession(surface,signal,seconds=edit?.duration||5,audio=true) {
   done.catch(()=>{})
   return {finish:()=>finish?.(),done}
 }
-function shotJPEG(image,limit=2560,quality=.94){
+function shotJPEG(image,limit=Infinity,quality=.94){
   const scale=Math.min(1,limit/Math.max(image.width,image.height))
-  const c=makeCanvas(Math.round(image.width*scale),Math.round(image.height*scale))
-  const g=c.getContext('2d')
-  g.drawImage(image,0,0,c.width,c.height)
-  let uri=c.toDataURL('image/jpeg',quality)
-  if(uri.length>2300000)uri=c.toDataURL('image/jpeg',.80)
-  return uri
+  // The captured canvas is already at sensor output size, including mirroring.
+  // Reuse it for full-size exports instead of allocating a second 4K canvas.
+  if(scale===1&&image instanceof HTMLCanvasElement)return image.toDataURL('image/jpeg',quality)
+  const canvas=makeCanvas(Math.round(image.width*scale),Math.round(image.height*scale))
+  const g=canvas.getContext('2d')
+  g.imageSmoothingQuality='high'
+  g.drawImage(image,0,0,canvas.width,canvas.height)
+  return canvas.toDataURL('image/jpeg',quality)
 }
 // Keep only the short burst belonging to each accepted still. A retake
 // replaces that canvas and its burst together, including during a retry.
 let liveShots=new WeakMap()
-const liveCount=15,frameMs=100
+const liveCount=15,frameMs=100,gifWidth=960
+// Includes headroom for all ten ZIP entries and the encrypted envelope.
+const albumBudget=16*1024*1024-2048
+let gifSession=new AbortController()
+function encodeLoop(photos,width=gifWidth,maxBytes=albumBudget,signal=gifSession.signal){
+  return new Promise((resolve,reject)=>{
+    if(signal.aborted||maxBytes<=0)return reject(Error('GIF unavailable.'))
+    const worker=new Worker('gif-worker.js')
+    const timeout=setTimeout(()=>finish(null,'GIF encoding timed out.'),20000)
+    const cancel=()=>finish(null,'Session ended.')
+    function finish(bytes,message){
+      clearTimeout(timeout)
+      worker.terminate()
+      signal.removeEventListener('abort',cancel)
+      if(message)reject(Error(message))
+      else resolve(bytes)
+    }
+    signal.addEventListener('abort',cancel,{once:true})
+    worker.onmessage=({data})=>finish(data,data.error)
+    worker.onerror=e=>finish(null,e.message||'GIF encoding failed.')
+    try{worker.postMessage({photos,width,maxBytes})}
+    catch(e){finish(null,e.message)}
+  })
+}
 function liveFrame(source,mirror=false,scale=1){
-  const canvas=makeCanvas(960,540),g=canvas.getContext('2d',{alpha:false})
+  const canvas=makeCanvas(1280,720),g=canvas.getContext('2d',{alpha:false})
+  g.imageSmoothingQuality='high'
   if(mirror){g.translate(canvas.width,0);g.scale(-1,1)}
   g.translate(canvas.width/2,canvas.height/2)
   g.scale(scale,scale)
-  crop(g,source,-480,-270,960,540)
-  return canvas.toDataURL('image/jpeg',.86)
+  crop(g,source,-640,-360,1280,720)
+  return canvas.toDataURL('image/jpeg',.94)
 }
 async function sampleLiveFrames(frames,first,last,ticket){
   const startAt=performance.now(),feed=$('video')
@@ -101,16 +127,25 @@ async function sampleLiveFrames(frames,first,last,ticket){
   }
 }
 async function makeLiveAlbum(shots,valid){
-  const canvas=makeCanvas(1280,720),mini=makeCanvas(480,270)
-  const g=canvas.getContext('2d',{alpha:false}),small=mini.getContext('2d',{willReadFrequently:true})
+  const canvas=makeCanvas(1280,720)
+  const g=canvas.getContext('2d',{alpha:false})
   const bursts=shots.map(s=>liveShots.get(s))
   if(bursts.some(b=>b?.length!==liveCount))throw Error('Live capture is incomplete.')
   const abort=new AbortController()
-  const gifs=[]
+  // One worker at a time bounds memory. Encode in parallel with video playback.
+  const signal=AbortSignal.any([abort.signal,gifSession.signal])
+  const gifs=(async()=>{
+    const results=[]
+    for(const burst of bursts){
+      if(!valid()||signal.aborted)throw Error('Session ended.')
+      results.push(await encodeLoop(burst,gifWidth,albumBudget,signal))
+    }
+    return results
+  })()
+  gifs.catch(()=>{})
   let video,deadline
   try{
     for(const burst of bursts){
-      const frames=[]
       for(const uri of burst){
         const image=await decodeImage(uri)
         if(deadline)await wait(Math.max(0,deadline-performance.now()))
@@ -120,31 +155,64 @@ async function makeLiveAlbum(shots,valid){
           deadline=performance.now()
         }
         g.drawImage(image,0,0,1280,720)
-        small.drawImage(image,0,0,480,270)
-        frames.push(small.getImageData(0,0,480,270).data)
         deadline+=frameMs
       }
-      // GIF encoding runs in the main process while subsequent shots play.
-      const gif=Promise.resolve(gifs.at(-1)).then(()=>{if(!valid())throw Error('Session ended.');return call('gif',frames)})
-      gif.catch(()=>{})
-      gifs.push(gif)
     }
     await wait(Math.max(0,deadline-performance.now()))
     video.finish()
-    const [file,loops]=await Promise.all([video.done,Promise.all(gifs)])
+    const [file,loops]=await Promise.all([video.done,gifs])
     return {gifs:loops,video:new Uint8Array(await file.blob.arrayBuffer()),format:file.ext}
   }finally{abort.abort()}
+}
+function fitAlbumPhotos(album,shots,bytes){
+  // Give small JPEGs their actual size and share the remaining space between
+  // the larger ones. Try native dimensions first, even in a four-shot album.
+  const order=album.stills.map((_,i)=>i).sort((i,j)=>album.stills[i].length-album.stills[j].length)
+  const needed=album.stills.reduce((n,s)=>n+Math.ceil(s.length*.75),0)
+  if(needed<=bytes&&album.stills.every(s=>s.length<=14e6))return
+  for(const [n,i] of order.entries()){
+    const target=Math.min(14e6,Math.floor(bytes/(order.length-n)/.75))
+    let best=album.stills[i]
+    for(const [limit,q] of [[Infinity,.85],[Infinity,.72],[Infinity,.60],[3840,.78],[3072,.80],[2560,.80],[2048,.80],[1600,.76],[1280,.72],[960,.70],[640,.65]]){
+      if(best.length<=target)break
+      if(limit!==Infinity&&Math.max(shots[i].width,shots[i].height)<=limit)continue
+      const compact=shotJPEG(shots[i],limit,q)
+      if(compact.length<best.length)best=compact
+    }
+    album.stills[i]=best
+    bytes-=Math.ceil(best.length*.75)
+  }
+}
+async function fitLiveAlbum(live,album,uri,shots,valid){
+  const total=live.gifs.reduce((sum,bytes)=>sum+bytes.length,0)
+  const available=()=>albumBudget-live.video.length-Math.ceil((uri.length+album.stills.reduce((n,s)=>n+s.length,0))*.75)
+  const reserve=Math.min(total,shots.length*2100000)
+  fitAlbumPhotos(album,shots,albumBudget-live.video.length-Math.ceil(uri.length*.75)-reserve)
+  if(total<=available())return
+  // Keep small loops intact and share unused space among longer encodings.
+  const order=live.gifs.map((g,i)=>i).sort((a,b)=>live.gifs[a].length-live.gifs[b].length)
+  let room=available()
+  for(const [n,i] of order.entries()){
+    if(!valid())throw Error('Session ended.')
+    const limit=Math.floor(room/(order.length-n))
+    const size=live.gifs[i].length
+    if(size>limit){
+      const width=Math.max(320,16*Math.floor(gifWidth/16*Math.sqrt(Math.max(0,limit)/size)*.95))
+      live.gifs[i]=await encodeLoop(liveShots.get(shots[i]),width,limit)
+    }
+    room-=live.gifs[i].length
+  }
 }
 function makeMotionAlbum(shots){
   const strip=makeCanvas(1,1)
   compose(strip,shots,'strip',edit,'Original',sessionDate)
   return {stills:shots.map(s=>shotJPEG(s)),booth:strip.toDataURL('image/jpeg',.97)}
 }
-async function recap(stills,valid){
+async function recap(stills,valid,existingBytes){
   const shots=await Promise.all(stills.map(decodeImage))
   if(!valid())throw Error('Canceled.')
-  const canvas=makeCanvas(1280,720),mini=makeCanvas(480,270)
-  const g=canvas.getContext('2d',{alpha:false}),small=mini.getContext('2d',{willReadFrequently:true})
+  const canvas=makeCanvas(1280,720)
+  const g=canvas.getContext('2d',{alpha:false})
   const abort=new AbortController(),video=videoSession(canvas,abort.signal,3,false)
   const frames=[],begin=performance.now()
   try{
@@ -156,13 +224,14 @@ async function recap(stills,valid){
       g.translate(640,360);g.scale(zoom,zoom)
       crop(g,shot,-640,-360,1280,720)
       g.restore()
-      small.drawImage(canvas,0,0,480,270)
-      frames.push(small.getImageData(0,0,480,270).data)
+      frames.push(canvas.toDataURL('image/jpeg',.94))
       await wait(Math.max(1,begin+(i+1)*100-performance.now()))
     }
     video.finish()
     if(!valid())throw Error('Canceled.')
-    const [file,gif]=await Promise.all([video.done,call('gif',frames)])
+    const file=await video.done
+    if(!valid())throw Error('Canceled.')
+    const gif=await encodeLoop(frames,gifWidth,albumBudget-existingBytes-file.blob.size)
     return {gif,video:new Uint8Array(await file.blob.arrayBuffer()),format:file.ext}
   }finally{abort.abort()}
 }
@@ -180,12 +249,11 @@ async function recordClip(ticket){
   recorderTask=session
   try{
     if(!sampleRun&&!await freshFrame(ticket))return
-    const surface=gif?makeCanvas(480,270):makeCanvas(1280,720)
+    const surface=makeCanvas(1280,720)
     const g=surface.getContext('2d',{alpha:false,willReadFrequently:gif})
     const frames=[],durationMs=gif?3000:edit.duration*1000
     const extras=config.shareMode!=='off'
-    const shots=[],mini=makeCanvas(480,270)
-    const small=mini.getContext('2d',{willReadFrequently:true})
+    const shots=[]
     const recording=!gif||extras?videoSession(surface,session.signal,gif?3:edit.duration,!gif):null
     const begin=performance.now()
     let next=0
@@ -193,11 +261,10 @@ async function recordClip(ticket){
       const elapsed=performance.now()-begin
       $('captureTitle').textContent='Recording · '+Math.max(1,Math.ceil((durationMs-elapsed)/1000))+'s'
       drawClip(surface,g,elapsed)
-      if(gif)frames.push(g.getImageData(0,0,480,270).data)
+      if(gif)frames.push(surface.toDataURL('image/jpeg',.94))
       if(extras){
         if(!gif&&frames.length<30&&elapsed>=frames.length*durationMs/30){
-          small.drawImage(surface,0,0,480,270)
-          frames.push(small.getImageData(0,0,480,270).data)
+          frames.push(surface.toDataURL('image/jpeg',.94))
         }
         if(shots.length<edit.stripCount&&elapsed>=durationMs*(shots.length+.2)/edit.stripCount){
           const shot=makeCanvas(surface.width,surface.height)
@@ -219,7 +286,7 @@ async function recordClip(ticket){
     }
     let bytes,ext,album=extras?makeMotionAlbum(shots):null
     if(gif){
-      bytes=await call('gif',frames)
+      bytes=await encodeLoop(frames,gifWidth,extras?6*1024*1024:albumBudget)
       ext='gif'
       if(extras){
         try{
@@ -232,7 +299,7 @@ async function recordClip(ticket){
       const video=await recording.done
       bytes=new Uint8Array(await video.blob.arrayBuffer())
       ext=video.ext
-      if(extras)album.gif=await call('gif',frames)
+      if(extras)album.gif=await encodeLoop(frames,gifWidth,6*1024*1024)
     }
     if(ticket!==runId)return
     stopCamera()
@@ -382,7 +449,7 @@ async function offerDownload(sample=false){
         if(!valid())return
         if(bundle?.stills){
           $('qrStatus').textContent='Making your video and GIF…'
-          const clips=await recap(bundle.stills,valid)
+          const clips=await recap(bundle.stills,valid,bundle.bytes)
           if(!valid())return
           await call('addRecap',{name,clips})
         }
