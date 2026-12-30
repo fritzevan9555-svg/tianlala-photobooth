@@ -10,6 +10,14 @@ on:
         description: SHA-256 of the verified Windows ZIP containing the app payload
         required: true
         type: string
+      target:
+        description: Build both images or retry a missing architecture on another Mac pool
+        type: choice
+        default: both
+        options:
+          - both
+          - apple-silicon
+          - intel
 
 permissions:
   contents: write
@@ -20,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-15-intel]
+        runner: ${{ fromJSON(inputs.target == 'apple-silicon' && '["macos-26"]' || inputs.target == 'intel' && '["macos-26-intel"]' || '["macos-15","macos-15-intel"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 16
     env:

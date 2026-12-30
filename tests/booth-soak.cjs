@@ -55,12 +55,15 @@ async function soak(){
       const kind=['strip','single','grid','strip'][i%4]
       const count=[6,1,4,6][i%4]
       const qr=qrEvery>0&&i%qrEvery===0
-      await w.evaluate(({kind,count,qr})=>{
+      await w.evaluate(({kind,session,qr})=>{
         if(page!=='home'||liveStream||saved||photos.length||$('printer').open)throw Error('Session did not clear')
+        // The synthetic camera restarts at frame zero. Two consecutive 6-grids
+        // can have identical pixels, so give every proof a distinct caption.
+        config.eventName='Proof '+session
         config.shareMode=qr?'local':'off'
         config.delay=qr?1:0
         choose(kind);start()
-      },{kind,count,qr})
+      },{kind,session:i+1,qr})
       await w.waitForFunction(()=>!$('shutter').disabled||!$('failure').hidden)
       const result=await w.evaluate(async qr=>{
         const tracks=liveStream?.getTracks()
@@ -97,8 +100,9 @@ async function soak(){
       const data=await fs.readFile(pdf,'latin1')
       assert.equal((data.match(/\/Type\s*\/Page\b/g)||[]).length,1)
       assert.match(data,/\/MediaBox\s*\[\s*0\s+0\s+288\s+432\s*\]/)
-      assert.notEqual(data,previous,'new session reused the previous proof')
-      previous=data
+      const proof=data.replace(/\/(?:CreationDate|ModDate)\s*\(D:[^)]*\)/g,'')
+      assert.notEqual(proof,previous,'new session reused the previous proof')
+      previous=proof
       await fs.unlink(pdf)
       shots+=count
       assert.deepEqual(errors,[])
