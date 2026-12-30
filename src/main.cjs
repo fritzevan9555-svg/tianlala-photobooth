@@ -6,6 +6,7 @@ const {randomUUID} = require('node:crypto')
 const {pathToFileURL} = require('node:url')
 const {powerSaveBlocker,safeStorage}=require('electron')
 const {Downloads}=require('./sharing.cjs')
+const {Payments}=require('./payments.cjs')
 const {log,logFile,within,queryPrinters,inspectPrinter,freeSpace}=require('./health.cjs')
 const catalog=require('./catalog.cjs')
 const {preflight,summarize}=require('./preflight.cjs')
@@ -37,15 +38,14 @@ const testCard='QR-check.jpg'
 const downloads=new Downloads({root:app.getPath('userData'),testing,safeStorage,
   activation:require('node:fs').existsSync(path.join(__dirname,'activation.json'))?require('./activation.json'):null,
   readFile:name=>name===testCard?fs.readFile(path.join(__dirname,'assets','qr-check.jpg')):name.endsWith('.zip')?readBundle(name.slice(0,-4)):readMedia(name)})
+const payments=new Payments({root:app.getPath('userData'),testing,safeStorage,downloads,log})
 // Self-test uses a separate profile, simulated devices and a disposable gallery.
 const access=testing&&!process.argv.includes('--test-operator')?null:new (require('./operator.cjs').Operator)(app.getPath('userData'))
 const restricted=()=>access?!access.authorized:guestMode
 const currentFiles=new Set()
-let mediaSession=0,digitalOnly=false,sessionCopies=1
-function resetMedia(blockPrint=false,copies=1){
+let mediaSession=0,digitalOnly=false
+function resetMedia(blockPrint=false){
   digitalOnly=blockPrint
-  // Temporary until FluxPay payment verification supplies the paid copy entitlement.
-  sessionCopies=[1,2,3,4,5].includes(copies)?copies:1
   access?.lock()
   mediaSession++
   downloads.cancel()
@@ -236,7 +236,11 @@ async function printSheet({printer,copies,test}) {
   if(digitalOnly&&!(test===true&&!restricted()))throw Error('Digital only. Printing is disabled for this session.')
   if (printing) throw Error('Another print is still in progress.')
   if(typeof printer!=='string'||printer.length>512||printer.includes('\0'))throw Error('Invalid printer name.')
-  if (guestMode && restricted() && (!printer || copies!==sessionCopies)) throw Error('An operator must configure a printer first.')
+  const paidEnforced=payments.enabled&&restricted()
+  if(paidEnforced){
+    if(!printer)throw Error('An operator must configure a printer first.')
+    payments.authorizePrint(copies)
+  }else if (guestMode && restricted() && (!printer || copies!==1)) throw Error('An operator must configure a printer first.')
   if (![1,2,3,4,5].includes(copies)) throw Error('Choose 1 to 5 copies.')
   const sessionId=mediaSession,operator=!restricted()
   const current=()=>sessionId===mediaSession&&operator===!restricted()&&!win.isDestroyed()
@@ -263,7 +267,7 @@ async function printSheet({printer,copies,test}) {
       if(macPaper)options.pageSize=macPaper
       else options.usePrinterDefaultPageSize = true
     } else options.pageSize = {width:101600,height:152400}
-    return await printGuard.submit({printer,copies},done=>{
+    const ok = await printGuard.submit({printer,copies},done=>{
       if(testing){
         wc.printToPDF({pageSize:{width:4,height:6},printBackground:true,margins:{top:0,bottom:0,left:0,right:0}})
           .then(pdf=>fs.writeFile(path.join(testDir,'sheet.pdf'),pdf))
@@ -276,6 +280,8 @@ async function printSheet({printer,copies,test}) {
         done(ok,reason)
       })
     },current)
+    if(ok&&paidEnforced)await payments.recordPrinted(copies)
+    return ok
   } finally { printing = false }
 }
 async function resolvePrint(id) {
@@ -308,7 +314,7 @@ async function resolvePrint(id) {
 async function request(event, command, value) {
   if (event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame ||
       event.senderFrame.url !== pathToFileURL(index).href) throw Error('Unknown window.')
-  if(restricted() && ['install','support','list','open','thumb','folder','logs','guide','preflight','export','login','pair','shareStatus','unpair','testQR','autoConnect','pendingPrint','resolvePrint'].includes(command))
+  if(restricted() && ['install','support','list','open','thumb','folder','logs','guide','preflight','export','login','pair','shareStatus','unpair','testQR','autoConnect','pendingPrint','resolvePrint','payPair','payUnpair','paySetEnabled','payRecent','payTest','payBypass'].includes(command))
     throw Error('Exit guest mode to use this control.')
   switch (command) {
     case 'operator': {
@@ -324,11 +330,62 @@ async function request(event, command, value) {
       app.setLoginItemSettings({openAtLogin:value})
       return app.getLoginItemSettings().openAtLogin
     }
-    case 'save': return savePhoto(value)
-    case 'saveClip': return saveClip(value)
-    case 'resetMedia': resetMedia(value?.digitalOnly===true,value?.copies);return
+    case 'save':
+      if(payments.enabled&&restricted())payments.authorizeFulfill()
+      return savePhoto(value)
+    case 'saveClip':
+      if(payments.enabled&&restricted())payments.authorizeFulfill()
+      return saveClip(value)
+    case 'resetMedia': resetMedia(value?.digitalOnly===true);return
+    case 'endSession': await payments.endSession(value?.reason||'reset');return
+    case 'payInfo': return payments.info(value?.cached===true)
+    case 'payTest': return payments.test()
+    case 'paySetEnabled': return payments.setEnabled(value)
+    case 'payRecent': return payments.recent()
+    case 'payPair': {
+      if(testing)return payments.info(true)
+      const file=await dialog.showOpenDialog(win,{title:'Connect payment access',properties:['openFile'],
+        filters:[{name:'Booth connection',extensions:['boothpay','boothlink']}]})
+      if(file.canceled||restricted())return payments.info(true)
+      return payments.pair(file.filePaths[0])
+    }
+    case 'payUnpair': {
+      if(testing)return payments.info(true)
+      const result=await dialog.showMessageBox(win,{type:'question',buttons:['Remove override','Cancel'],cancelId:1,
+        message:'Remove custom payment connection?',detail:'Payments turn off until re-enabled.'})
+      if(result.response===0&&!restricted())return payments.unpair()
+      return payments.info(true)
+    }
+    case 'payStart': {
+      if(value?.delivery==='print'){
+        if(digitalOnly)throw Error('Digital only. Printing is temporarily unavailable.')
+        if(await printGuard.pending())throw Error('Printing is paused after an interrupted job. Ask staff to check the printer.')
+        const targetPrinter=typeof value.printer==='string'?value.printer:''
+        if(!targetPrinter)throw Error('No printer is configured. Ask staff to check Settings → Devices.')
+        if(!(await printers()).includes(targetPrinter))throw Error('Printer is unavailable. Ask staff to check the printer.')
+        if(mac&&!testing){
+          const report=await inspectMac(targetPrinter)
+          if(report.printError)throw Error(report.printError)
+        }else if(!testing){
+          // Check printer health/paper before charging; exact queue-depth wait is handled at print time.
+          const {printError}=await preflight(targetPrinter,1)
+          if(printError)throw Error(printError)
+        }
+      }
+      return payments.start(value)
+    }
+    case 'payCheck': return payments.check(value)
+    case 'payCancel': return payments.cancel(value)
+    case 'payComplete': await payments.complete();return
+    case 'payBypass': {
+      const granted=await payments.bypass(value)
+      access?.lock()
+      return granted
+    }
     case 'cancelShare':downloads.cancel();return
-    case 'reserveAlbum':return downloads.reserve(value.mode)
+    case 'reserveAlbum':
+      if(payments.enabled&&restricted())payments.authorizeFulfill()
+      return downloads.reserve(value.mode)
     case 'shareStatus':return downloads.status()
     case 'autoConnect':if(!testing)await fs.rm(downloads.optOut,{force:true});return
     case 'testQR':return downloads.share({name:testCard,mode:value.mode,adapter:value.adapter})
@@ -351,6 +408,7 @@ async function request(event, command, value) {
     case 'addRecap':return addRecap(value)
     case 'share':
       checkSession(value.name)
+      if(payments.enabled&&restricted())payments.authorizeFulfill()
       if(!filePattern.test(value.name))throw Error('Invalid file.')
       return downloads.share({...value,name:value.album?value.name+'.zip':value.name})
     case 'open': return getPhoto(value,false)
@@ -468,6 +526,7 @@ app.whenReady().then(async () => {
   win.on('responsive',()=>clearTimeout(stalled))
   win.webContents.on('render-process-gone',(_,details)=>{
     resetMedia()
+    payments.endSession('crash').catch(()=>{})
     clearTimeout(stalled)
     if(closing||win.isDestroyed())return
     log('renderer-stopped',details.reason)
