@@ -1,4 +1,4 @@
-TIANLALA PHOTOBOOTH  /  FLASHBOX 1.4.8
+TIANLALA PHOTOBOOTH  /  FLASHBOX 1.4.9
 Windows x64  •  Operator guide
 
 GET STARTED
@@ -116,7 +116,12 @@ Settings > Booth > Export design
 GIF, VIDEO AND PHONE DOWNLOADS
 
 Settings > Sharing
-   Choose a QR mode and press Test QR. The test uses a built-in image, keeps
+   New booths start with Mobile data only. The booth needs internet access.
+   Guests can use mobile data or any internet-connected Wi-Fi network.
+   If the booth is offline, reconnect and retry. This mode never switches
+   to a local link. Upgrades keep the QR mode saved on each Windows profile.
+
+   Press Test QR to check the connection. The test uses a built-in image, keeps
    the camera off and leaves Gallery untouched. For a mobile-data test, turn
    off Wi-Fi on the phone. Scan the code and tap Download. With local sharing
    selected, connect the phone to the booth network instead. Go back and use

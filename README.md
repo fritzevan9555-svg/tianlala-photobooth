@@ -14,9 +14,9 @@
 
 Flashbox is a Windows photo booth built for Tianlala Serpong. Guests can choose a 6-photo grid, a 4-photo grid or a single photo, retake any shot, decorate the frame, print a full 4 × 6 sheet and save the whole session to a phone. Capture, editing and printing work offline. The official Windows release connects to the shared Serpong download service automatically, so guests can use mobile data.
 
-> **[Flashbox 1.4.8 for Windows x64](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/tag/v1.4.8)**
+> **[Flashbox 1.4.9 for Windows x64](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/tag/v1.4.9)**
 >
-> **Print + QR or Digital only.** Guests choose how to get their photos before picking a layout. The operator can pause printing while QR albums stay available. Close Flashbox and run the [1.4.8 installer](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/download/v1.4.8/Flashbox-Setup.msi) under the same Windows account.
+> **Mobile data only is the default on new booths.** Guests can use their own phone connection to download the album. Keep the booth online. Close Flashbox and run the [1.4.9 installer](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/download/v1.4.9/Flashbox-Setup.msi) under the same Windows account. Upgrades keep your saved QR mode.
 >
 > **24-hour cloud albums.** Guests can scan while the booth prepares their files. The phone page shows when the link expires.
 >
@@ -64,7 +64,7 @@ A six-photo grid gives guests **fourteen downloads**. Tap any thumbnail to previ
 | `Live-01.gif` through `Live-06.gif` | A live 1.5-second loop for each shot, up to 960 × 540 |
 | `Video.mp4` | All six live moments in order, in one silent 9-second video |
 
-**Every photo layout includes motion in the QR album.** Choose 6-Grid, 4-Grid or Single. With QR sharing enabled, the camera captures a short burst around each shutter press. The still and its loop are replaced together on a retake. Tap **Save to phone** to open the album. A single photo gives four files, a four-shot grid gives ten and a six-shot grid gives fourteen. The video can fall back to WebM.
+**Every photo layout includes motion in the QR album.** Choose 6-Grid, 4-Grid or Single — or **Strip** (3-photo vertical strip) when choosing **Digital only**. With QR sharing enabled, the camera captures a short burst around each shutter press. The still and its loop are replaced together on a retake. Tap **Save to phone** to open the album. A single photo gives four files, a digital-only strip gives eight, a four-shot grid gives ten and a six-shot grid gives fourteen. The video can fall back to WebM.
 
 **Individual photo quality.** Each JPEG keeps its capture dimensions when it fits the 16 MiB QR album. Flashbox tries stronger JPEG compression before reducing photo dimensions. Print layouts and video keep their own output sizes. Photos and GIFs from older sessions retain their original quality.
 
@@ -87,13 +87,14 @@ Guests can preview a frame using sample photos while the camera is off. Browse 1
 
 <img width="100%" src="docs/images/stickers.png" alt="Drag, rotate and resize an illustrated sticker on a six-photo grid">
 
-In **Settings → Frames → Templates & stickers**, choose from **120 frames**, **36 templates** across three photo layouts, **64 illustrated stickers** and **43 decoration patterns**. Save the 6-grid, 4-grid and single designs separately.
+In **Settings → Frames → Templates & stickers**, choose from **120 frames**, **48 templates** across four photo layouts, **64 illustrated stickers** and **43 decoration patterns**. Save the 6-grid, 4-grid, single and digital-only strip designs separately.
 
-| Layout | Overlay size | One 4 × 6 inch sheet |
+| Layout | Overlay size | Output |
 | --- | --- | --- |
-| 6-Grid · 6 shots (3 × 2) | 1800 × 1200 px | One landscape collage |
-| 4-Grid · 4 shots (2 × 2) | 1800 × 1200 px | One landscape collage |
-| Single · 1 shot | 1800 × 1200 px | One landscape portrait |
+| 6-Grid · 6 shots (3 × 2) | 1800 × 1200 px | One landscape 4 × 6 sheet |
+| 4-Grid · 4 shots (2 × 2) | 1800 × 1200 px | One landscape 4 × 6 sheet |
+| Single · 1 shot | 1800 × 1200 px | One landscape 4 × 6 sheet |
+| Strip · 3 shots (digital only) | 600 × 1800 px | QR album only (not printed) |
 
 For a custom frame, use a PNG with transparent openings. Preview the crop, especially along the outer edges. **Booth → Export design** creates a `.flashbox` file for other PCs. Each booth keeps its own hardware choices, guest permissions, gallery and connection.
 
@@ -113,7 +114,8 @@ If a camera freezes mid-retake, Flashbox keeps the original photo and live GIF. 
 
 | Mode | What the guest needs | How it works |
 | --- | --- | --- |
-| Automatic / Mobile data | A phone with internet access | The official release encrypts the album on the booth before sending it to the dedicated Tianlala Serpong service. The QR link carries the key. |
+| Mobile data only (default) | A phone with internet access | The booth needs internet to send the encrypted album to the dedicated Tianlala Serpong service. The QR link carries the key. If the upload fails, reconnect and retry. |
+| Automatic | Internet for cloud links or the booth network for local links | Uses cloud sharing when paired and can offer booth Wi-Fi when unpaired. |
 | Booth Wi-Fi only | The same trusted network as the booth | Files travel over local HTTP. Keep Flashbox open. Network isolation or a firewall can block the transfer. |
 | Off | No phone | Guest QR controls are hidden. Saving and printing stay available. |
 

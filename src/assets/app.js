@@ -5,7 +5,7 @@ let cameraRetry, cameraWatch, lastActive=Date.now(), submitted=false
 // This choice belongs to one session. Only the operator's allowPrint setting persists.
 let delivery=null
 const hasDeliveryScreen=c=>c.shareMode!=='off'
-const canPrint=()=>config.allowPrint&&(page!=='review'||delivery!=='digital')
+const canPrint=()=>config.allowPrint&&(page!=='review'||delivery!=='digital'&&layout!=='vstrip')
 const pages=all('.page')
 function navigate(target) {
   lastActive=Date.now()
@@ -53,7 +53,7 @@ function formatPreviews(){
     const art=document.createElement('span')
     art.className='format-art'
     art.setAttribute('aria-hidden','true')
-    const sets={strip:[0,1,2,3,4,5],grid:[3,2,1,5],single:[0]}
+    const sets={vstrip:[0,1,2],strip:[0,1,2,3,4,5],grid:[3,2,1,5],single:[0]}
     for(const i of sets[kind]){
       const tile=new Image(320,210)
       tile.alt=''
@@ -118,18 +118,22 @@ function paintHome(c,skipPoster=false) {
   $('enter').style.backgroundColor=c.startColor
   $('enter').style.color=contrast(c.startColor)
   $('delivery').hidden=!ask
-  $('choosePrint').disabled=!c.allowPrint
+  $('choosePrint').disabled=!c.allowPrint||c.fixed==='vstrip'
   $('printSoon').hidden=c.allowPrint
-  $('printDescription').textContent=c.allowPrint?'Get a 4 × 6 print and a digital copy.':'Printing is temporarily unavailable.'
+  $('printDescription').textContent=!c.allowPrint?'Printing is temporarily unavailable.':c.fixed==='vstrip'?'Strip is available for digital only.':'Get a 4 × 6 print and a digital copy.'
   $('changeDelivery').hidden=poster||velvet||previewing||!(ask?['poster','velvet'].includes(c.artMode):hasDeliveryScreen(c))
   $('deliveryDot').hidden=$('deliveryStat').hidden=previewing||c.shareMode==='off'||ask
   const digital=!c.allowPrint||delivery==='digital'
   label($('deliveryStat'),digital?'qr':'print',digital?'Digital only':'Print + QR')
+  const allowStrip=hasDeliveryScreen(c)&&digital
+  const stripCard=document.querySelector('#layouts [data-layout="vstrip"]')
+  if(stripCard)stripCard.hidden=!allowStrip
   document.querySelector('.welcome').hidden=poster||velvet||ask
   document.querySelector('.welcome').classList.toggle('simple',plain)
   $('poster').hidden=!poster
   $('layouts').hidden=!!c.fixed;document.querySelector('.lead').hidden=!!c.fixed
-  choose(c.fixed||layout,c)
+  const nextLayout=c.fixed==='vstrip'&&!allowStrip?'strip':(c.fixed||(!allowStrip&&layout==='vstrip'?'strip':layout))
+  choose(nextLayout,c)
 }
 function goHome() {
   endOperator()
@@ -141,7 +145,7 @@ function goHome() {
   clearTransfer()
   delivery=null
   call('resetMedia',{digitalOnly:!config.allowPrint})
-  if(isMotion())layout='strip'
+  if(isMotion()||layout==='vstrip')layout='strip'
   photos=[];edit=null;retaking=-1;saved='';busy=false
   $('retakes').replaceChildren();$('filters').replaceChildren()
   $('savedImage').removeAttribute('src')
@@ -164,7 +168,7 @@ function beginSession(){
 $('poster').onclick=$('enter').onclick=beginSession
 function chooseDelivery(kind){
   if(page!=='home'||$('delivery').hidden||!hasDeliveryScreen(config)||previewing||studio)return
-  if(kind!=='digital'&&!(kind==='print'&&config.allowPrint))return
+  if(kind!=='digital'&&!(kind==='print'&&config.allowPrint&&config.fixed!=='vstrip'))return
   lastActive=Date.now()
   delivery=kind
   if(config.fixed)pickFrame()
@@ -178,7 +182,7 @@ $('changeDelivery').onclick=()=>{
 }
 $('start').onclick=()=>{if(!document.querySelector('.welcome').hidden)pickFrame()}
 function start(design) {
-  if(delivery==='digital')call('resetMedia',{digitalOnly:true})
+  if(delivery==='digital'||layout==='vstrip')call('resetMedia',{digitalOnly:true})
   submitted=false
   pickedBeforeCamera=!!design
   photos=[];edit=copyConfig(design||config);filter='Original';saved='';sessionDate=new Date()

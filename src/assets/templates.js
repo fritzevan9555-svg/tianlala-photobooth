@@ -147,6 +147,16 @@ function arrange(geo,c,kind){
   const style=templateFor(c,kind)
   const {w,h,m,count,footer}=geo
   const gap=Math.round(m*.68), aw=w-2*m,ah=h-2*m-footer
+  if(kind==='vstrip'&&['first','last'].includes(style)){
+    const hero=style==='first'?0:count-1
+    const unit=(ah-gap*(count-1))/(count+.5)
+    let top=m
+    geo.rects=geo.rects.map((_,i)=>{
+      const height=unit*(i===hero?1.5:1),rect=[m,top,aw,height]
+      top+=gap+height
+      return rect
+    })
+  }
   if(kind==='strip'&&['first','last'].includes(style)){
     const bigRow=(ah-gap)*.56,smallRow=ah-gap-bigRow
     const bigW=(aw-gap)*.55,pairW=aw-gap-bigW,smallW=(aw-3*gap)/4

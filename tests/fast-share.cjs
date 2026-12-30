@@ -35,7 +35,8 @@ async function main(){
     phone.on('response',r=>{if(r.status()===202)pending=true})
     await w.evaluate(async()=>{
       guest=false;await call('guest',false)
-      config={...copyConfig(defaults),shareMode:'online',sounds:false,sampleMode:true}
+      config={...copyConfig(defaults),sounds:false,sampleMode:true}
+      if(config.shareMode!=='online')throw Error('Expected the mobile-only default')
       goHome();edit=copyConfig(config);layout='grid';sessionDate=new Date()
       for(let i=0;i<4;i++){
         const c=sample(i)

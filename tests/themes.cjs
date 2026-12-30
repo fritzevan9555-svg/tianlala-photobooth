@@ -19,12 +19,12 @@ async function check(){
   }
   try{
     await w.waitForFunction(()=>!$('app').inert&&demoShots.length===6)
-    assert.deepEqual(await w.evaluate(()=>all('#layouts button').map(b=>b.dataset.layout)),['strip','grid','single'])
-    assert.deepEqual(await w.evaluate(()=>all('#fixed option').map(o=>o.value)),['','strip','grid','single'])
+    assert.deepEqual(await w.evaluate(()=>all('#layouts button').map(b=>b.dataset.layout)),['vstrip','strip','grid','single'])
+    assert.deepEqual(await w.evaluate(()=>all('#fixed option').map(o=>o.value)),['','strip','grid','single','vstrip'])
     assert.equal(await w.locator('#microphone,#duration').count(),0)
     await w.evaluate(async()=>{
       guest=true;await call('guest',true)
-      config={...copyConfig(defaults),delay:1,sounds:false}
+      config={...copyConfig(defaults),delay:1,sounds:false,shareMode:'local'}
       const old=JSON.parse(designPayload(config))
       for(const key of ['duration','skin','templates','stickers','frameArt'])delete old.design[key]
       await parseDesign(JSON.stringify(old),config)
@@ -42,7 +42,7 @@ async function check(){
       await resize(x,y)
       const metrics=await w.evaluate(()=>{
         const el=$('start').getBoundingClientRect()
-        const boxes=all('#layouts button').map(b=>b.getBoundingClientRect())
+        const boxes=all('#layouts button:not([hidden])').map(b=>b.getBoundingClientRect())
         if(boxes.length!==3||Math.abs(boxes[0].left+boxes[2].right-innerWidth)>2)throw Error('Photo cards are not centered')
         return [innerWidth,innerHeight,Math.ceil(el.bottom),document.documentElement.scrollWidth,document.body.scrollHeight,
           boxes.every(b=>b.height>=44&&b.width>=44&&b.x>=0&&b.right<=innerWidth&&b.bottom<=innerHeight),

@@ -63,6 +63,10 @@
   grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.65cqw,28px);
   width:min(100%,111vh,1060px);margin:0 auto clamp(20px,4.7vh,58px)
 }
+.signature #layouts:has([data-layout=vstrip]:not([hidden])){
+  grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,1.4cqw,22px);
+  width:min(100%,142vh,1320px)
+}
 .signature #layouts button{
   container-type:inline-size;grid-column:auto;flex-direction:column;gap:0;justify-content:flex-end;
   height:clamp(164px,min(30cqw,35vh),355px);padding:0 0 clamp(14px,2.5vh,29px);border-radius:clamp(16px,1.85cqw,28px);
@@ -85,6 +89,10 @@
   border-radius:2px;box-shadow:0 4px 11px #0d03035c;
 }
 .format-art img{width:100%;height:100%;min-width:0;min-height:0;object-fit:cover}
+.signature [data-layout=vstrip] .format-art{
+  width:auto;height:60%;aspect-ratio:1/2.36;grid-template-rows:repeat(3,minmax(0,1fr));
+  padding:2.5cqw;gap:1.6cqw;transform:translate(-50%,-50%) rotate(-7deg)
+}
 .signature [data-layout=strip] .format-art{
   width:min(76%,29vh);aspect-ratio:1.44;grid-template:repeat(2,minmax(0,1fr))/repeat(3,minmax(0,1fr));
   padding:3cqw;gap:1.8cqw;transform:translate(-50%,-50%)
@@ -170,6 +178,10 @@
   .signature .welcome h1{font-size:calc(min(9cqw,7vh)*var(--title-length,1))}
 }
 @media(max-aspect-ratio:4/5){
+  .signature #layouts:has([data-layout=vstrip]:not([hidden])){
+    grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,640px)
+  }
+  .signature #layouts:has([data-layout=vstrip]:not([hidden])) button{height:min(36cqw,22vh)}
   .signature .split{display:flex;flex-direction:column;padding:1vh 4vw 3vh;gap:2vh}
   .signature .split .proof{height:34vh;width:90vw;position:static}
   .signature .edits{max-width:650px}

@@ -12,7 +12,7 @@ npm.cmd ci --ignore-scripts
 .\Flashbox\Flashbox.exe
 ~~~
 
-The build checks the Electron 45.8.2 archive against a pinned SHA-256 and packs `src` into `resources\app.asar`. The public checkout has no release registration file. Automatic sharing in that build uses the booth network until a mobile service is paired.
+The build checks the Electron 45.8.2 archive against a pinned SHA-256 and packs `src` into `resources\app.asar`. New profiles use **Mobile data only**. The public checkout has no release registration file. Pair a mobile service for that build or select **Booth Wi-Fi only** for local development. Run `node tests/sharing-default.cjs` to check the first launch, the unpaired state and saved choices.
 
 | Command | Output |
 | --- | --- |

@@ -2,7 +2,7 @@
 const homeDefaults={brand:'TIANLALA',cta:'Click to Start',greeting:'Strike a',highlight:'pose!',paperColor:'#fbf8f1',textColor:'#211f1e',accent:'#db301e',artMode:'velvet',fixed:'',bgFit:'cover',background:null,startLogo:null,startColor:'#3b3b3b',markSize:51}
 homeDefaults.skin='match'
 const defaults={...homeDefaults,eventName:'',dateOn:true,frame:29,border:35,curve:0,logo:null,overlays:{},devices:'',pickPrinter:'auto',delay:3,stripCount:3,flip:true,sounds:true,sampleMode:false,allowEdit:true,allowPrint:true}
-Object.assign(defaults,{idleSeconds:120,guest:false,shareMode:'auto',adapter:'',ssid:'',duration:5,microphone:false})
+Object.assign(defaults,{idleSeconds:120,guest:false,shareMode:'online',adapter:'',ssid:'',duration:5,microphone:false})
 Object.assign(defaults,{templates:{},stickers:{},frameArt:true,cameraHeight:0})
 applyTheme(defaults,defaults.frame)
 let config={...defaults}, draft, db, previewing=false, guest=false, demoShots=[], setupStream=null, setupTicket=0
@@ -89,7 +89,7 @@ function previewFrame() {
   $('paperInfo').textContent=$('previewLayout').selectedOptions[0].text+' · '+label+' · '+count+' sticker'+(count===1?'':'s')
   compose($('samplePreview'),demoShots,kind,draft,'Original',new Date())
   $('clearOverlay').hidden=!draft.overlays[kind]
-  $('overlayHint').textContent='1800 × 1200 transparent PNG for '+$('previewLayout').selectedOptions[0].text+'. Anything opaque covers the photos.'
+  $('overlayHint').textContent=(kind==='vstrip'?'600 × 1800':'1800 × 1200')+' transparent PNG for '+$('previewLayout').selectedOptions[0].text+'. Anything opaque covers the photos.'
   $('clearBg').hidden=!draft.background
   $('clearMark').hidden=!draft.startLogo
   $('velvetFields').hidden=$('logoFields').hidden=draft.artMode!=='velvet'&&!['velvet','noir'].includes(draft.skin)
@@ -204,10 +204,10 @@ $('options').oninput=e=>{
 }
 $('options').onsubmit=async e=>{
   e.preventDefault()
-  if(!draft.allowPrint&&draft.shareMode==='off'){
+  if((!draft.allowPrint||draft.fixed==='vstrip')&&draft.shareMode==='off'){
     activateTab('sharingTab')
     $('shareMode').focus()
-    toast('Choose a QR sharing mode for Digital only.')
+    toast(draft.fixed==='vstrip'?'Choose a QR sharing mode for Strip (digital only).':'Choose a QR sharing mode for Digital only.')
     return
   }
   if (draft.artMode==='poster' && !draft.background) {
@@ -465,7 +465,7 @@ async function parseDesign(text,local) {
     return image
   }
   for(const k of ['background','logo','startLogo'])if(design[k])data[k]=await artwork(design[k])
-  for(const kind of ['strip','grid','single']){
+  for(const kind of ['strip','grid','single','vstrip']){
     const template=design.templates?.[kind]??'classic'
     if(!templatesFor(kind).some(([id])=>template===id))invalid('template')
     data.templates[kind]=template
@@ -477,7 +477,7 @@ async function parseDesign(text,local) {
       return {id:s.id,x:s.x,y:s.y,size:s.size,angle:s.angle}
     })
   }
-  for(const k of ['strip','grid','single'])if(design.overlays?.[k])data.overlays[k]=await artwork(design.overlays[k])
+  for(const k of ['strip','grid','single','vstrip'])if(design.overlays?.[k])data.overlays[k]=await artwork(design.overlays[k])
   if(data.artMode==='poster'&&!data.background)invalid('poster')
   return data
 }

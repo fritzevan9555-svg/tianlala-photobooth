@@ -65,12 +65,13 @@ function crop(ctx,image,x,y,w,h) {
   ctx.drawImage(image,(iw-sw)/2,(ih-sh)/2,sw,sh,x,y,w,h)
 }
 function geometry(config,layout) {
-  const grid6=layout==='strip', grid=layout==='grid'
-  const w=1800, h=1200
-  const count=grid6?6:grid?4:1
+  const vstrip=layout==='vstrip', grid6=layout==='strip', grid=layout==='grid'
+  const w=vstrip?600:1800, h=vstrip?1800:1200
+  const count=vstrip?3:grid6?6:grid?4:1
   const cols=grid6?3:grid?2:1,rows=count/cols
-  const m=config.border*1.35,gap=Math.round(m*.68)
-  const footer=config.logo || config.eventName || config.dateOn ? 144 : 0
+  const m=config.border*(vstrip?1:1.35),gap=Math.round(m*.68)
+  const footer=config.logo || config.eventName || config.dateOn
+    ? vstrip?205:144 : 0
   const pw=(w-2*m-gap*(cols-1))/cols
   const ph=(h-2*m-gap*(rows-1)-footer)/rows
   return arrange({w,h,m,footer,pw,ph,count,rects:Array.from({length:count},(_,i)=>
@@ -167,12 +168,12 @@ function compose(canvas,photos,layout,config,filter,date) {
   const style=templateFor(config,layout)
   rects.forEach((rect,i)=>photoWindow(g,photos[i],rect,i,style,config,filter))
   frameAccents(g,config,geo)
-  const logo=config.logo
+  const vstrip=layout==='vstrip', logo=config.logo
   const caption=config.eventName
   const mid=h-m-footer*.46
   const withText=caption || config.dateOn
   const stacked=logo&&config.dateOn&&!caption&&logo.width>logo.height*2
-  const logoWidth=logo && withText && !stacked ? 215 : 0
+  const logoWidth=logo && withText && !stacked ? (vstrip?120:215) : 0
   if(logo) {
     const boxW=logoWidth||w-2*m-36
     const scale=Math.min(boxW/logo.width,(footer-(stacked?72:24))/logo.height)

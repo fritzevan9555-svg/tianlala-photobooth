@@ -28,7 +28,7 @@ async function test(){
     await resize(1366,820)
     await p.evaluate(async()=>{
       guest=false;await call('guest',false)
-      config={...copyConfig(defaults),delay:1,sounds:false,eventName:'Tianlala',sampleMode:true}
+      config={...copyConfig(defaults),delay:1,sounds:false,eventName:'Tianlala',sampleMode:true,shareMode:'local'}
       goHome()
     })
     await click('#settingsBtn');await click('#paperEditor')
@@ -156,14 +156,14 @@ async function test(){
       const c=copyConfig(defaults),surface=makeCanvas(1,1),now=new Date()
       c.eventName='Celebration'
       let n=0
-      for(const kind of ['strip','grid','single']){
+      for(const kind of ['strip','grid','single','vstrip']){
         for(const [id] of templatesFor(kind)){
           c.templates[kind]=id
           for(const border of [0,35,70]){
             c.border=border
             applyTheme(c,30+(n%30))
             const geo=geometry(c,kind)
-            if(geo.rects.length!==(kind==='strip'?6:kind==='grid'?4:1))throw Error('Bad shot count')
+            if(geo.rects.length!==(kind==='strip'?6:kind==='grid'?4:kind==='vstrip'?3:1))throw Error('Bad shot count')
             for(const [x,y,w,h] of geo.rects)if(!(w>0&&h>0&&x>=0&&y>=0&&x+w<=geo.w+.01&&y+h<=geo.h+.01))throw Error('Bad bounds '+id)
             compose(surface,demoShots,kind,c,'Original',now)
             if(surface.width!==geo.w||surface.height!==geo.h)throw Error('Bad dimensions')
@@ -175,7 +175,7 @@ async function test(){
       await storeConfig(copyConfig(defaults))
       return n
     })
-    assert.equal(count,108)
+    assert.equal(count,144)
     assert.deepEqual(failed,[])
     console.log('PASS',count,'template geometry and render checks, 64 different sticker images')
   }catch(e){

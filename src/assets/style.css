@@ -56,12 +56,14 @@ h1 span svg{width:100%;position:absolute;left:1%;bottom:-.065em;overflow:visible
 .event-tag{margin:0 0 18px 4px;color:var(--hot)}
 .lead{font-size:clamp(16px,1.75cqw,24px);font-weight:650;letter-spacing:-.03em;margin:4.6cqw 0 1.25cqw}
 #layouts{display:grid;grid-template-columns:repeat(3,1fr);gap:1.05cqw;margin-bottom:2.2cqw}
+#layouts:has([data-layout=vstrip]:not([hidden])){grid-template-columns:repeat(2,1fr)}
 #layouts button{height:clamp(86px,9.25cqw,132px);border-radius:clamp(14px,1.5cqw,22px);border:1.5px solid #d7d3cb;font-size:clamp(15px,1.5cqw,20px);flex-direction:column;position:relative;background:#fffefa;gap:.58em}
 #layouts button:hover{border-color:var(--ink)}
 #layouts button[aria-pressed=true]{background:#ffede6;color:var(--hot);border-color:var(--red);box-shadow:inset 0 0 0 1.5px var(--red)}
 #layouts button[aria-pressed=true]::after{content:"";position:absolute;right:.52em;top:.52em;width:1.05em;height:1.05em;border-radius:50%;background:var(--red) url(check.svg) center/72% no-repeat}
 .shape{width:1.93em;height:1.93em;display:flex;align-items:center;justify-content:center}
 .shape:before{content:"";width:100%;height:100%;border-radius:4px;background:currentColor}
+.shape.vstrip:before{width:57%;background:linear-gradient(currentColor 28%,transparent 28% 36%,currentColor 36% 64%,transparent 64% 72%,currentColor 72%);border-radius:3px}
 .shape.strip:before{width:100%;height:73%;background:linear-gradient(90deg,currentColor 29%,transparent 29% 35.5%,currentColor 35.5% 64.5%,transparent 64.5% 71%,currentColor 71%);mask:linear-gradient(black 45%,transparent 45% 55%,black 55%)}
 .shape.grid:before{background:linear-gradient(90deg,currentColor 46%,transparent 46% 54%,currentColor 54%);mask:linear-gradient(black 46%,transparent 46% 54%,black 54%)}
 .shape.single:before{height:73%}

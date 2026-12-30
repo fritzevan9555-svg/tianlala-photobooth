@@ -76,6 +76,7 @@
         <h1><b id="firstLine">Strike a</b><br><span><b id="lastLine">pose!</b><svg aria-hidden="true" viewBox="0 0 310 32"><path d="M6 24Q128 -4 303 13Q196 8 33 28" fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-width="5"/></svg></span></h1>
         <p class="lead">Choose your format</p>
         <div id="layouts" role="group" aria-label="Capture format">
+          <button data-layout="vstrip" aria-pressed="false" hidden><span class="shape vstrip"></span>Strip</button>
           <button data-layout="strip" aria-pressed="true"><span class="shape strip"></span>6-Grid</button>
           <button data-layout="grid" aria-pressed="false"><span class="shape grid"></span>4-Grid</button>
           <button data-layout="single" aria-pressed="false"><span class="shape single"></span>Single</button>
@@ -174,7 +175,7 @@
         <div class="tabs"><button type="button" data-tab="styleTab">Frames</button><button type="button" data-tab="startTab">Start screen</button><button type="button" data-tab="cameraTab">Devices</button><button type="button" data-tab="sharingTab">Sharing</button><button type="button" data-tab="boothTab">Booth</button></div>
         <div id="styleTab" class="panel">
           <div class="style-fields">
-            <div class="row pair"><label>Preset<select id="frame"></select></label><label>Preview<select id="previewLayout"><option value="strip">6-Grid</option><option value="grid">4-Grid</option><option value="single">Single</option></select></label></div>
+            <div class="row pair"><label>Preset<select id="frame"></select></label><label>Preview<select id="previewLayout"><option value="strip">6-Grid</option><option value="grid">4-Grid</option><option value="single">Single</option><option value="vstrip">Strip (digital only)</option></select></label></div>
             <button class="secondary" type="button" data-icon="gallery" id="browseThemes">Browse 120 frames</button>
             <button class="secondary" type="button" data-icon="sticker" id="paperEditor">Templates &amp; stickers</button>
             <p class="hint" id="paperInfo"></p>
@@ -201,7 +202,7 @@
           <div class="row pair"><label>Booth name<input type="text" id="brand" maxlength="26"></label><label>Start button<input type="text" id="cta" maxlength="24"></label></div>
           <div class="row pair"><label>Headline<input type="text" id="greeting" maxlength="28"></label><label>Second line<input type="text" id="highlight" maxlength="28"></label></div>
           <div class="row pair"><label>Background<input type="color" id="paperColor"></label><label>Text<input type="color" id="textColor"></label><label>Accent<input type="color" id="accent"></label></div>
-          <div class="row pair"><label>Art style<select id="artMode"><option value="velvet">Tianlala · velvet</option><option value="classic">Photo strips</option><option value="plain">Text only</option><option value="poster">Tap anywhere poster</option></select></label><label>Format<select id="fixed"><option value="">Guest chooses</option><option value="strip">6-Grid</option><option value="grid">4-Grid</option><option value="single">Single</option></select></label></div>
+          <div class="row pair"><label>Art style<select id="artMode"><option value="velvet">Tianlala · velvet</option><option value="classic">Photo strips</option><option value="plain">Text only</option><option value="poster">Tap anywhere poster</option></select></label><label>Format<select id="fixed"><option value="">Guest chooses</option><option value="strip">6-Grid</option><option value="grid">4-Grid</option><option value="single">Single</option><option value="vstrip">Strip (digital only)</option></select></label></div>
           <div class="row pair" id="velvetFields"><label>Button color<input type="color" id="startColor"></label><label>Logo size<input type="range" min="25" max="85" id="markSize"></label></div>
           <div class="row" id="logoFields"><button type="button" id="startMarkBtn" class="secondary" data-icon="upload">Welcome logo</button><button type="button" class="plain" id="clearMark">Remove</button><input hidden type="file" id="startMarkFile" accept="image/png,image/jpeg,image/webp"></div>
           <div class="row"><button type="button" id="bgBtn" class="secondary" data-icon="upload">Background image</button><button type="button" class="plain" id="clearBg">Remove</button><input hidden type="file" id="bgFile" accept="image/png,image/jpeg,image/webp"></div>
@@ -247,7 +248,7 @@
         </div>
         <div id="sharingTab" class="panel" hidden>
           <h3>Phone downloads</h3>
-          <label>QR codes<select id="shareMode"><option value="auto">Automatic · mobile data when paired, otherwise Wi-Fi</option><option value="online">Mobile data only</option><option value="local">Booth Wi-Fi only</option><option value="off">Off</option></select></label>
+          <label>QR codes<select id="shareMode"><option value="online">Mobile data only</option><option value="auto">Automatic · mobile data when paired, otherwise Wi-Fi</option><option value="local">Booth Wi-Fi only</option><option value="off">Off</option></select></label>
           <p class="hint">Cloud albums expire 24 hours after upload. Booth Wi-Fi links last 15 minutes. The local Gallery keeps its copies. Anyone with the code can save the layout, individual photos, live GIFs and video. Tell guests that short clips are captured around the shutter.</p>
           <div class="row"><button type="button" class="secondary" id="testQR" data-icon="qr">Test QR</button><p class="hint" id="testQRHint" role="status">Send a sample image without using the camera.</p></div>
           <div class="connection">
