@@ -2,49 +2,63 @@
 
 # Flashbox · Tianlala Photobooth
 
-**Three poses. Two printed strips. One QR code for the whole album.**
+**Six-photo or four-photo grids. Full 4 × 6 prints. One QR code for the whole album.**
 
 [**Download for Windows x64**](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Setup.msi) &nbsp; · &nbsp; [Portable ZIP](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Windows.zip) &nbsp; · &nbsp; [Release notes & checksums](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest)
 
-<img src="docs/images/formats.png" alt="Tianlala's red velvet photo picker with Strip, Grid and Single" width="100%">
+<img src="docs/images/formats.png" alt="Tianlala's red velvet photo picker with 6-Grid, 4-Grid and Single" width="100%">
 
-[First event](#your-first-event) &nbsp; · &nbsp; [Guest albums](#one-scan-eight-files) &nbsp; · &nbsp; [Design studio](#make-it-yours) &nbsp; · &nbsp; [Booth checklist](#before-opening-the-booth) &nbsp; · &nbsp; [Developers](docs/BUILD.md)
+[Operator PIN](#operator-pin-and-fullscreen) &nbsp; · &nbsp; [First event](#your-first-event) &nbsp; · &nbsp; [Guest albums](#one-scan-fourteen-files) &nbsp; · &nbsp; [Design studio](#make-it-yours) &nbsp; · &nbsp; [Booth checklist](#before-opening-the-booth) &nbsp; · &nbsp; [Developers](docs/BUILD.md)
 
 </div>
 
-Flashbox is a Windows photo booth built for Tianlala Serpong. Guests can retake a single shot, decorate a strip, print a copy for each friend and save the whole session to a phone. Capture, editing and printing work offline. The official Windows release connects to the shared Serpong download service automatically, so guests can use mobile data.
+Flashbox is a Windows photo booth built for Tianlala Serpong. Guests can choose a 6-photo grid, a 4-photo grid or a single photo, retake any shot, decorate the frame, print a full 4 × 6 sheet and save the whole session to a phone. Capture, editing and printing work offline. The official Windows release connects to the shared Serpong download service automatically, so guests can use mobile data.
 
-> **[Flashbox 1.4.4 for Windows x64](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/tag/v1.4.4)**
+> **[Flashbox 1.4.5 for Windows x64](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/tag/v1.4.5)**
 >
-> **Updating from 1.4.3?** Close Flashbox and run the [1.4.4 installer](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/download/v1.4.4/Flashbox-Setup.msi) under the same Windows account. This release refreshes the Windows packages and keeps the same capture and sharing features.
+> **Updating from 1.4.4?** Close Flashbox, run the [1.4.5 installer](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/download/v1.4.5/Flashbox-Setup.msi) under the same Windows account and set your operator PIN. Review your event artwork in the new six-photo grid before printing.
 >
 > **Live GIFs.** Loops export at up to 960 × 540. A shared color palette keeps backgrounds steady. Larger albums can use smaller GIFs to keep all 15 frames in each loop.
 >
 > **Camera resolution.** Choose **Highest available · Auto** to request the camera’s largest native size, including 4K on supported hardware. Check **Test camera** for the resolution the camera delivers.
 
+## Operator PIN and fullscreen
+
+<img align="right" width="205" src="docs/images/controls.png" alt="Operator controls for Gallery, Settings, exiting fullscreen and returning to the booth">
+
+**Before guests arrive**, enter a six-digit PIN twice. Flashbox starts in locked fullscreen. Keep a private copy of your PIN. It belongs to this Windows profile and stays out of design exports.
+
+- Tap the **lock** on the welcome screen or press **Ctrl + Shift + G**. Enter your PIN for **Gallery**, **Settings** or **Exit full screen**.
+- In windowed mode, those tools still require your PIN. Press **F11** and enter it to lock the booth again.
+- Change the PIN in **Settings → Booth**. Returning to the booth locks the tools. They also lock after 90 seconds without input. Five incorrect attempts pause entry for 30 seconds.
+
+For unattended use, restrict the booth's Windows account separately. Flashbox controls its own window. [Windows Assigned Access](https://learn.microsoft.com/en-us/windows/configuration/assigned-access/) can limit which desktop apps the booth account can run.
+
+<br clear="all">
+
 ## Your first event
 
 1. **Install.** Run [Flashbox-Setup.msi](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Setup.msi) and open the desktop shortcut. For portable use, extract the [entire ZIP](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Windows.zip) and open `Flashbox\Flashbox.exe`. Keep the folder together. Choose one method per PC.
-2. **Check the camera and printer.** Open Settings with **Ctrl + ,**. In **Devices**, select your camera, choose **Highest available · Auto** and press **Test camera**. For 4K UHD, look for **3840 × 2160** in the live readout. Choose your printer by name, set the matching paper in Windows and check a **Test print** on real media.
+2. **Check the camera and printer.** Press **Ctrl + ,** and enter your PIN to open Settings. In **Devices**, select your camera, choose **Highest available · Auto** and press **Test camera**. For 4K UHD, look for **3840 × 2160** in the live readout. Choose your printer by name, set the matching paper in Windows and check a **Test print** on real media.
 3. **Try the QR.** Go to **Sharing → Test QR** with the booth online. Turn off Wi-Fi on your phone and scan the test card. The release connects on this first test or the first mobile transfer. No pairing file or operator login is needed.
-4. **Take a strip.** Press **Click to Start → Strip → Choose a frame → Open camera → Take photos**. Use the thumbnails to retake a shot. Choose **Stickers & more**, then **Apply**. Try **Save to phone** and **Print** before opening the booth.
+4. **Take a grid.** Press **Click to Start → 6-Grid → Choose a frame → Open camera → Take photos**. Use the thumbnails to retake a shot. Choose **Stickers & more**, then **Apply**. Try **Save to phone** and **Print** before opening the booth.
 
 > The Windows packages are unsigned. Compare the download with [SHA256.txt](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/SHA256.txt) and follow your PC's installation policy. If an earlier built-in installation exists, read the [operator guide](START%20HERE.txt) before updating.
 
-## One scan, eight files
+## One scan, fourteen files
 
-<img align="right" width="224" src="docs/images/album.png" alt="Phone album with eight selectable items and Download all 8 files">
+<img align="right" width="224" src="docs/images/album.png" alt="Phone album with selectable photos, GIFs and video">
 
-A three-shot strip gives guests **eight downloads**. Tap any thumbnail to preview a file, or choose **Download all 8 files** to keep the ZIP.
+A six-photo grid gives guests **fourteen downloads**. Tap any thumbnail to preview a file, or choose **Download all 14 files** to keep the ZIP.
 
 | File | What guests get |
 | --- | --- |
-| `Booth.jpg` | The finished strip with the chosen frame and stickers |
-| `Photo-01.jpg` through `Photo-03.jpg` | Each approved photo without the frame |
-| `Live-01.gif` through `Live-03.gif` | A live 1.5-second loop for each shot, up to 960 × 540 |
-| `Video.mp4` | All three live moments in order, in one silent 4.5-second video |
+| `Booth.jpg` | The finished 6-photo grid with the chosen frame and stickers |
+| `Photo-01.jpg` through `Photo-06.jpg` | Each approved photo without the frame |
+| `Live-01.gif` through `Live-06.gif` | A live 1.5-second loop for each shot, up to 960 × 540 |
+| `Video.mp4` | All six live moments in order, in one silent 9-second video |
 
-**Every photo layout includes motion in the QR album.** Choose Strip, Grid or Single. With QR sharing enabled, the camera captures a short burst around each shutter press. The still and its loop are replaced together on a retake. Tap **Save to phone** to open the album. A single photo gives four files and a four-shot grid gives ten. The video can fall back to WebM.
+**Every photo layout includes motion in the QR album.** Choose 6-Grid, 4-Grid or Single. With QR sharing enabled, the camera captures a short burst around each shutter press. The still and its loop are replaced together on a retake. Tap **Save to phone** to open the album. A single photo gives four files, a four-shot grid gives ten and a six-shot grid gives fourteen. The video can fall back to WebM.
 
 **Individual photo quality.** Each JPEG keeps its capture dimensions when it fits the 16 MiB QR album. Flashbox tries stronger JPEG compression before reducing photo dimensions. Print layouts and video keep their own output sizes. Photos and GIFs from older sessions retain their original quality.
 
@@ -60,20 +74,20 @@ Guests can preview a frame using sample photos while the camera is off. Browse 1
 
 | Welcome screen | Guest review |
 | :---: | :---: |
-| <img src="docs/images/welcome.png" alt="Red velvet Tianlala welcome screen and customizable start button"> | <img src="docs/images/review.png" alt="Strip review with filters, retakes and print controls"> |
+| <img src="docs/images/welcome.png" alt="Red velvet Tianlala welcome screen and customizable start button"> | <img src="docs/images/review.png" alt="Six-photo review with filters, retakes and print controls"> |
 | Replace the logo, background, text and button, or upload a full-screen poster. | Let guests choose a filter, edit a frame or retake one photo. Lock the design for branded events. |
 
-<img width="100%" src="docs/images/stickers.png" alt="Drag, rotate and resize an illustrated sticker on a three-photo strip">
+<img width="100%" src="docs/images/stickers.png" alt="Drag, rotate and resize an illustrated sticker on a six-photo grid">
 
-In **Settings → Frames → Templates & stickers**, choose from **120 frames**, **36 templates** across three photo layouts, **64 illustrated stickers** and **43 decoration patterns**. Save the strip, grid and single designs separately.
+In **Settings → Frames → Templates & stickers**, choose from **120 frames**, **36 templates** across three photo layouts, **64 illustrated stickers** and **43 decoration patterns**. Save the 6-grid, 4-grid and single designs separately.
 
 | Layout | Overlay size | One 4 × 6 inch sheet |
 | --- | --- | --- |
-| Strip · 3 or 4 shots | 600 × 1800 px | Two matching 2 × 6 strips |
-| Grid · 4 shots | 1800 × 1200 px | One landscape collage |
+| 6-Grid · 6 shots (3 × 2) | 1800 × 1200 px | One landscape collage |
+| 4-Grid · 4 shots (2 × 2) | 1800 × 1200 px | One landscape collage |
 | Single · 1 shot | 1800 × 1200 px | One landscape portrait |
 
-For a custom frame, use a PNG with transparent openings. Preview the crop, especially near the edges and center cut. **Booth → Export design** creates a `.flashbox` file for other PCs. Each booth keeps its own hardware choices, guest permissions, gallery and connection.
+For a custom frame, use a PNG with transparent openings. Preview the crop, especially along the outer edges. **Booth → Export design** creates a `.flashbox` file for other PCs. Each booth keeps its own hardware choices, guest permissions, gallery and connection.
 
 ## Before opening the booth
 
@@ -82,7 +96,7 @@ If a camera freezes mid-retake, Flashbox keeps the original photo and live GIF. 
 - [ ] Check focus, lighting and framing. A supported webcam, a camera in USB streaming mode or an HDMI capture device must appear as a Windows video source.
 - [ ] Print a real sheet. Confirm color, margins and cut position. Check the queue before retrying a stalled print.
 - [ ] Scan a full album on a phone and play the video. Check available disk space and internet access.
-- [ ] Enable **Booth → Guest mode**. Wait for an idle reset and confirm the next guest starts with an empty session. **Ctrl + Shift + G** returns to operator mode.
+- [ ] Check **Booth → Locked fullscreen for guests**. Wait for an idle reset and confirm the next guest starts with an empty session. Verify that **Ctrl + Shift + G** asks for your PIN.
 - [ ] Before unattended use, pilot each PC, camera and printer combination for a full day. Include a reboot, a camera disconnect and a paper change. Guest mode leaves Windows unlocked.
 
 **Hardware guide.** Settings → Devices includes 270 camera and 3,308 printer references with setup notes. Flashbox uses Windows video devices and print queues. Install any required manufacturer drivers separately. A guide entry does not certify a device or its paper cutter.

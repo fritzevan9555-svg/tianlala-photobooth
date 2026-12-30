@@ -30,7 +30,7 @@ Build first. Run tests sequentially from the project root. They share output loc
 
 ~~~powershell
 $ErrorActionPreference = 'Stop'
-foreach ($suite in 'booth','editor','themes','frame-proof','devices','rollout','pairing','cloud','gif-quality','media','guest','camera-resolution','camera-faults','printer-faults','direct-print','print-recovery','print-orientation','booth-soak') {
+foreach ($suite in 'operator','booth','editor','themes','frame-proof','devices','rollout','pairing','cloud','gif-quality','media','guest','camera-resolution','camera-faults','printer-faults','direct-print','print-recovery','print-orientation','booth-soak') {
     node "tests/$suite.cjs"
     if ($LASTEXITCODE) { throw "Failed $suite" }
 }
@@ -38,6 +38,8 @@ node tests/reliability.cjs --fast
 ~~~
 
 The packaged `--self-test` mode uses Chromium's synthetic camera, a simulated printer list, simulated paper settings and PDF output. The direct print tests run the production handler with substitute Windows and Electron responses. The rollout test installs a copy and a shortcut inside its own test directory. The cloud tests use Miniflare. For timed countdowns, drop `--fast`. Set `FLASHBOX_CYCLES` to change the number of sessions.
+
+**Operator access.** Run `node tests/operator.cjs` to check PIN setup and changes, cooldowns, kiosk recovery, gallery and settings access, and relocking after inactivity. The test uses a disposable profile with a simulated camera and printer. It never changes the operator PIN on your booth.
 
 **Camera resolution.** The resolution test checks automatic mode, driver fallback, saved manual choices and four synthetic 3840 × 2160 individual JPEGs in a ten-file QR album. On a booth PC, use **Settings → Devices → Test camera** to confirm the actual stream dimensions and frame rate.
 

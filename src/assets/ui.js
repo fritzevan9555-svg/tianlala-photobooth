@@ -3,6 +3,8 @@ const $ = id => document.getElementById(id)
 const all = query => [...document.querySelectorAll(query)]
 const call = (name,value) => window.flashbox.call(name,value)
 const paths = {
+  lock:'M7 10V7a5 5 0 0 1 10 0v3 M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z M12 14v3',
+  erase:'M9 5h11q2 0 2 2v10q0 2-2 2H9l-7-7Z M12 9l6 6 M18 9l-6 6',
   sticker:'M20 14H16Q13 14 13 17V21M13 21H7Q3 21 3 17V7Q3 3 7 3H17Q21 3 21 7V13L13 21ZM8 8v1m6-1v1M8 12q2 3 5 0',
   layout:'M3 3h18v18H3zM11 3v18M11 12h10',
   trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',

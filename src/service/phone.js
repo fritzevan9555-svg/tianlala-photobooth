@@ -9,11 +9,11 @@ function openAlbum(bytes){
   if(bytes.byteLength>16*1024*1024)throw Error('Too large')
   const v=new DataView(bytes),files=[],names=new Set()
   let p=0
-  while(files.length<10&&v.getUint32(p,true)===0x04034b50){
+  while(files.length<14&&v.getUint32(p,true)===0x04034b50){
     const n=v.getUint32(p+18,true),length=v.getUint16(p+26,true),offset=p+30+length
     if(!n||v.getUint16(p+8,true)||v.getUint16(p+28,true)||n!==v.getUint32(p+22,true)||length>18||offset+n>bytes.byteLength)throw Error('Bad item')
     const name=new TextDecoder().decode(new Uint8Array(bytes,p+30,length))
-    if(names.has(name)||!/^(Booth\.jpg|Photo-0[1-4]\.jpg|Live-0[1-4]\.gif|Loop\.gif|Video\.(mp4|webm))$/.test(name))throw Error('Bad name')
+    if(names.has(name)||!/^(Booth\.jpg|Photo-0[1-6]\.jpg|Live-0[1-6]\.gif|Loop\.gif|Video\.(mp4|webm))$/.test(name))throw Error('Bad name')
     names.add(name)
     const ext=name.split('.')[1]
     const label=name==='Booth.jpg'?'Booth photo':ext==='jpg'?'Photo '+Number(name[7]):

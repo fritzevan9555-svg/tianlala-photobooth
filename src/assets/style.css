@@ -62,7 +62,7 @@ h1 span svg{width:100%;position:absolute;left:1%;bottom:-.065em;overflow:visible
 #layouts button[aria-pressed=true]::after{content:"";position:absolute;right:.52em;top:.52em;width:1.05em;height:1.05em;border-radius:50%;background:var(--red) url(check.svg) center/72% no-repeat}
 .shape{width:1.93em;height:1.93em;display:flex;align-items:center;justify-content:center}
 .shape:before{content:"";width:100%;height:100%;border-radius:4px;background:currentColor}
-.shape.strip:before{width:57%;background:linear-gradient(currentColor 28%,transparent 28% 36%,currentColor 36% 64%,transparent 64% 72%,currentColor 72%);border-radius:3px}
+.shape.strip:before{width:100%;height:73%;background:linear-gradient(90deg,currentColor 29%,transparent 29% 35.5%,currentColor 35.5% 64.5%,transparent 64.5% 71%,currentColor 71%);mask:linear-gradient(black 45%,transparent 45% 55%,black 55%)}
 .shape.grid:before{background:linear-gradient(90deg,currentColor 46%,transparent 46% 54%,currentColor 54%);mask:linear-gradient(black 46%,transparent 46% 54%,black 54%)}
 .shape.single:before{height:73%}
 #start .ico{stroke-width:2.2}
@@ -168,6 +168,11 @@ h1{letter-spacing:-.054em;word-spacing:.035em;font-size:calc(clamp(75px,10.5cqw,
 .row{gap:12px}
 .pair>*{flex:1;min-width:0}
 #filters,#retakes{gap:10px}
+#retakes:has(button:nth-child(5)){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#retakes:has(button:nth-child(5)) button{max-width:none;min-height:44px}
+#retakes:has(button:nth-child(5)) img{height:clamp(46px,6.3vh,64px);object-fit:cover}
+.edits:has(#retakes button:nth-child(5)) .section{margin-top:clamp(9px,1.4vh,18px)}
+.edits:has(#retakes button:nth-child(5)) .actions{margin-top:clamp(10px,1.5vh,18px)}
 #filters button,#retakes button{position:relative;flex:1;min-width:0;max-width:110px;flex-direction:column;font-size:14px;gap:5px}
 #filters img,#retakes img{width:100%;height:auto;border-radius:9px}
 #filters button[aria-pressed=true] img,#filters button:hover img,#retakes button:hover img{outline:2px solid var(--red);outline-offset:2px}

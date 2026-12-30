@@ -31,7 +31,7 @@ async function booth(selfTest=false){
     session:{defaultSession:{setPermissionCheckHandler:noop,setPermissionRequestHandler:noop,webRequest:{onBeforeRequest:noop}}},
     screen:{getPrimaryDisplay:()=>({workAreaSize:{width:1280,height:720}})},
     powerSaveBlocker:{start:()=>1,stop:noop},
-    BrowserWindow:class {constructor(){this.webContents=wc} on(){} isDestroyed(){return false} loadFile(){return Promise.resolve()} show(){}}
+    BrowserWindow:class {constructor(){this.webContents=wc} on(){} setKiosk(){} setMinimizable(){} isDestroyed(){return false} loadFile(){return Promise.resolve()} show(){}}
   }
   const fixture=id=>{
     if(id==='electron')return electron
@@ -53,7 +53,8 @@ async function booth(selfTest=false){
   },{filename:'main.cjs'})
   await new Promise(resolve=>setImmediate(resolve))
   const call=(action,value)=>invoke({sender:wc,senderFrame:frame},action,value)
-  await call('guest',true)
+  if(selfTest)await call('guest',true)
+  else await call('operator',{action:'create',pin:'039519'})
   return Object.assign(system,{call,print:(copies=1,printer=name)=>call('print',{printer,copies})})
 }
 test('the self-test profile never probes the installed printers or their settings',async()=>{

@@ -37,16 +37,16 @@ async function proof(){
       for(let i=0;i<themes.length;i++){
         applyTheme(draft,i)
         compose(temp,demoShots,'strip',draft,'Original',new Date())
-        const mini=makeCanvas(116,348)
-        mini.getContext('2d').drawImage(temp,0,0,116,348)
+        const mini=makeCanvas(132,88)
+        mini.getContext('2d').drawImage(temp,0,0,132,88)
         seen.add(mini.toDataURL('image/jpeg'))
         if(i<60)continue
         const x=15+(i%10)*147,y=100+Math.floor((i-60)/10)*394
         g.save()
         g.shadowColor='#46240a40';g.shadowBlur=10;g.shadowOffsetY=4
-        g.drawImage(temp,x+15,y,116,348);g.restore()
+        g.drawImage(temp,x+7,y,132,88);g.restore()
         g.font='700 15px DM';g.fillStyle='#35151b';g.textAlign='center'
-        g.fillText(themes[i][0],x+73,y+372,142)
+        g.fillText(themes[i][0],x+73,y+112,142)
       }
       const more=makeCanvas(1320,1060),ctx=more.getContext('2d')
       ctx.imageSmoothingQuality='high';ctx.fillStyle='#fff6e8';ctx.fillRect(0,0,1320,1060)

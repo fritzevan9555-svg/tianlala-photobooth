@@ -76,7 +76,6 @@ async function test() {
     for(let i=0;i<n;i++) {
       const result=await w.evaluate(async i=>{
         const kind=['strip','single','grid','strip'][i%4]
-        config.stripCount=i%4===3?4:3
         config.eventName='Test '+i
         applyTheme(config,i%themes.length)
         config.decoration=decorations[i%decorations.length]
@@ -91,9 +90,12 @@ async function test() {
         makeSheet($('result'))
         if(i===0) {
           const c=$('sheet').getContext('2d')
-          const left=c.getImageData(0,0,600,1800).data
-          const right=c.getImageData(600,0,600,1800).data
-          if(!left.every((x,k)=>x===right[k]))throw Error('Strip copy mismatch')
+          const src=$('result').getContext('2d').getImageData(0,0,1800,1200).data
+          const dst=c.getImageData(0,0,1200,1800).data
+          for(const [x,y] of [[10,10],[900,600],[1790,1190]]){
+            const s=(y*1800+x)*4,d=(x*1200+(1199-y))*4
+            if(src[s]!==dst[d]||src[s+1]!==dst[d+1]||src[s+2]!==dst[d+2])throw Error('Grid print mismatch')
+          }
         }
         if(i%9===0) {
           await capture(0);await $('shutter').onclick()

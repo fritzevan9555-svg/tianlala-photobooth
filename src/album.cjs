@@ -3,8 +3,8 @@
 const {crc32}=require('node:zlib')
 const max=16*1024*1024-28
 function kind(name){
-  if(name==='Booth.jpg'||/^Photo-0[1-4]\.jpg$/.test(name))return 'jpg'
-  if(name==='Loop.gif'||/^Live-0[1-4]\.gif$/.test(name))return 'gif'
+  if(name==='Booth.jpg'||/^Photo-0[1-6]\.jpg$/.test(name))return 'jpg'
+  if(name==='Loop.gif'||/^Live-0[1-6]\.gif$/.test(name))return 'gif'
   if(name==='Video.mp4')return 'mp4'
   if(name==='Video.webm')return 'webm'
 }
@@ -21,7 +21,7 @@ function pack(items){
   const keys=Object.keys(items)
   let offset=0,dirLength=0
   const now=new Date()
-  if(keys.length>10||!items['Booth.jpg']||!items['Photo-01.jpg'])throw Error('Invalid photo set.')
+  if(keys.length>14||!items['Booth.jpg']||!items['Photo-01.jpg'])throw Error('Invalid photo set.')
   for(const key of keys){
     const data=items[key]
     validate(key,data)
@@ -49,7 +49,7 @@ function pack(items){
 function unpack(zip){
   const items=Object.create(null)
   let at=0
-  for(let i=0;i<10&&zip.readUInt32LE(at)===0x04034b50;i++){
+  for(let i=0;i<14&&zip.readUInt32LE(at)===0x04034b50;i++){
     const size=zip.readUInt32LE(at+18),len=zip.readUInt16LE(at+26),start=at+30+len
     const key=zip.toString('ascii',at+30,start)
     const data=zip.subarray(start,start+size)
@@ -72,7 +72,7 @@ function clips({gif,video,format}){
 }
 function build(primary,ext,album){
   const {stills}=album
-  if(!Array.isArray(stills)||stills.length<1||stills.length>4)throw Error('Invalid shot count.')
+  if(!Array.isArray(stills)||stills.length<1||stills.length>6)throw Error('Invalid shot count.')
   const items={}
   if(ext==='gif')items['Loop.gif']=primary
   else if(ext!=='jpg')items['Video.'+ext]=primary

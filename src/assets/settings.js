@@ -89,7 +89,7 @@ function previewFrame() {
   $('paperInfo').textContent=$('previewLayout').selectedOptions[0].text+' · '+label+' · '+count+' sticker'+(count===1?'':'s')
   compose($('samplePreview'),demoShots,kind,draft,'Original',new Date())
   $('clearOverlay').hidden=!draft.overlays[kind]
-  $('overlayHint').textContent=(kind==='strip'?'600 × 1800':'1800 × 1200')+' transparent PNG for '+kind+'. Anything opaque covers the photos.'
+  $('overlayHint').textContent='1800 × 1200 transparent PNG for '+$('previewLayout').selectedOptions[0].text+'. Anything opaque covers the photos.'
   $('clearBg').hidden=!draft.background
   $('clearMark').hidden=!draft.startLogo
   $('velvetFields').hidden=$('logoFields').hidden=draft.artMode!=='velvet'&&!['velvet','noir'].includes(draft.skin)
@@ -175,7 +175,7 @@ function activateTab(id) {
 }
 all('[data-tab]').forEach(b=>b.onclick=()=>activateTab(b.dataset.tab))
 function settings() {
-  if(guest||previewing)return
+  if(guest||previewing||pinAccess&&!operatorActive)return
   draft=copyConfig(config)
   $('onLogin').checked=loginEnabled
   $('guest').checked=false
@@ -184,8 +184,11 @@ function settings() {
   call('space').then(n=>$('diskSpace').textContent=(n/1073741824).toFixed(1)+' GB free').catch(()=>{$('diskSpace').textContent='Storage status unavailable'})
   scan()
 }
-$('settings').onclose=stopTest
-$('settingsBtn').onclick=settings
+$('settings').onclose=()=>{
+  stopTest()
+  if(operatorActive&&!previewing&&!$('settings').open)goHome()
+}
+$('settingsBtn').onclick=()=>requirePin('settings')
 $('options').oninput=e=>{
   const el=e.target,k=el.id
   if(el.closest('#driverGuide'))return
@@ -212,12 +215,15 @@ $('options').onsubmit=async e=>{
     }
     await storeConfig(draft)
     config=copyConfig(draft)
-    guest=config.guest
-    await call('guest',guest)
+    if(pinAccess)await chooseKiosk(config.guest)
+    else {
+      guest=config.guest
+      await call('guest',guest)
+      if(guest)await setFull(true)
+    }
     $('settings').close()
-    if(guest)await setFull(true)
     goHome()
-    toast(guest?'Guest mode on. Press Ctrl + Shift + G to exit.':'Settings saved')
+    toast(guest?'Settings saved · Fullscreen locked':'Settings saved')
   } finally { $('saveSettings').disabled=false }
 }
 $('previewHome').onclick=$('previewFormats').onclick=e=>{

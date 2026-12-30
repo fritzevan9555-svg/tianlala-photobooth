@@ -35,9 +35,13 @@ const testCard='QR-check.jpg'
 const downloads=new Downloads({root:app.getPath('userData'),testing,safeStorage,
   activation:require('node:fs').existsSync(path.join(__dirname,'activation.json'))?require('./activation.json'):null,
   readFile:name=>name===testCard?fs.readFile(path.join(__dirname,'assets','qr-check.jpg')):name.endsWith('.zip')?readBundle(name.slice(0,-4)):readMedia(name)})
+// Self-test uses a separate profile, simulated devices and a disposable gallery.
+const access=testing&&!process.argv.includes('--test-operator')?null:new (require('./operator.cjs').Operator)(app.getPath('userData'))
+const restricted=()=>access?!access.authorized:guestMode
 const currentFiles=new Set()
 let mediaSession=0
 function resetMedia(){
+  access?.lock()
   mediaSession++
   downloads.cancel()
   currentFiles.clear()
@@ -56,6 +60,14 @@ function guestSession(on) {
   if(testing)return
   if(guestMode&&keepAwake===undefined)keepAwake=powerSaveBlocker.start('prevent-display-sleep')
   if(!guestMode&&keepAwake!==undefined){powerSaveBlocker.stop(keepAwake);keepAwake=undefined}
+}
+
+function applyKiosk() {
+  const on=access.kiosk
+  guestSession(on)
+  win.setMinimizable(!on)
+  win.setKiosk(on)
+  if(!on)win.setFullScreen(false)
 }
 
 async function readMedia(name, poster=false) {
@@ -80,7 +92,7 @@ function bundlePath(name){
   return path.join(library,'.albums',name+'.zip')
 }
 function checkSession(name){
-  if(guestMode&&!currentFiles.has(name))throw Error('This file is no longer in the current session.')
+  if(restricted()&&!currentFiles.has(name))throw Error('This file is no longer in the current session.')
 }
 async function readBundle(name){
   const file=bundlePath(name)
@@ -214,10 +226,10 @@ let printing = false
 async function printSheet({printer,copies}) {
   if (printing) throw Error('Another print is still in progress.')
   if(typeof printer!=='string'||printer.length>512||printer.includes('\0'))throw Error('Invalid printer name.')
-  if (guestMode && (!printer || copies!==1)) throw Error('An operator must configure a printer first.')
+  if (guestMode && restricted() && (!printer || copies!==1)) throw Error('An operator must configure a printer first.')
   if (![1,2,3,4,5].includes(copies)) throw Error('Choose 1 to 5 copies.')
-  const sessionId=mediaSession,operator=!guestMode
-  const current=()=>sessionId===mediaSession&&operator===!guestMode&&!win.isDestroyed()
+  const sessionId=mediaSession,operator=!restricted()
+  const current=()=>sessionId===mediaSession&&operator===!restricted()&&!win.isDestroyed()
   printing = true
   try {
     if (printer && !(await printers()).includes(printer)) throw Error('Printer unavailable. Try the Windows print dialog.')
@@ -260,7 +272,7 @@ async function resolvePrint(id) {
       detail:'Check the output and any waiting jobs for '+(record.printer||'the previous print')+'. Resuming never sends another copy.'})
     if(response!==1)return false
   }
-  if(guestMode||printing)throw Error('Exit guest mode and wait for printing to finish.')
+  if(restricted()||printing)throw Error('Unlock operator controls and wait for printing to finish.')
   await printGuard.resolve(id,async name=>{
     const data=await readQueues(name)
     if(!Array.isArray(data?.queues))throw Error('Windows could not check the print queue.')
@@ -274,10 +286,16 @@ async function resolvePrint(id) {
 async function request(event, command, value) {
   if (event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame ||
       event.senderFrame.url !== pathToFileURL(index).href) throw Error('Unknown window.')
-  if(guestMode && ['install','support','list','open','thumb','folder','logs','guide','preflight','export','login','pair','shareStatus','unpair','testQR','autoConnect','pendingPrint','resolvePrint'].includes(command))
+  if(restricted() && ['install','support','list','open','thumb','folder','logs','guide','preflight','export','login','pair','shareStatus','unpair','testQR','autoConnect','pendingPrint','resolvePrint'].includes(command))
     throw Error('Exit guest mode to use this control.')
   switch (command) {
-    case 'init': return {library, fullscreen:win.isFullScreen(), installed,
+    case 'operator': {
+      if(!access)throw Error('No operator profile.')
+      const result=await access.handle(value)
+      if(value.action==='create'||value.action==='kiosk')applyKiosk()
+      return result
+    }
+    case 'init': return {library, operator:access?access.info():null, fullscreen:win.isFullScreen(), installed,
       login:installed&&!testing&&app.getLoginItemSettings().openAtLogin}
     case 'login': {
       if(!installed||testing||typeof value!=='boolean')throw Error('Choose this option from the installed app.')
@@ -295,7 +313,7 @@ async function request(event, command, value) {
       if(testing)return false
       const file=await dialog.showOpenDialog(win,{title:'Connect Tianlala mobile downloads',properties:['openFile'],
         filters:[{name:'Booth connection',extensions:['boothlink']}]})
-      if(file.canceled||guestMode)return false
+      if(file.canceled||restricted())return false
       await downloads.configure(file.filePaths[0])
       return true
     }
@@ -303,7 +321,7 @@ async function request(event, command, value) {
       if(testing)return
       const result=await dialog.showMessageBox(win,{type:'question',buttons:['Disconnect','Cancel'],cancelId:1,
         message:'Disconnect mobile downloads on this PC?',detail:'Automatic setup stays off until you enable it in Sharing.'})
-      if(result.response===0&&!guestMode)await downloads.disconnect()
+      if(result.response===0&&!restricted())await downloads.disconnect()
       return
     }
     case 'bundleInfo':return bundleInfo(value)
@@ -346,7 +364,9 @@ async function request(event, command, value) {
       return true
     }
     case 'space': return freeSpace(library).catch(()=>freeSpace(path.dirname(library)))
-    case 'guest': guestSession(value); return
+    case 'guest':
+      if(access)throw Error('Use operator controls.')
+      guestSession(value); return
     case 'report': log('booth',value); return
     case 'logs': if(!testing)shell.showItemInFolder(logFile()); return
     case 'install': return install()
@@ -356,7 +376,9 @@ async function request(event, command, value) {
       return
     }
     case 'print': return printSheet(value)
-    case 'full': win.setFullScreen(!!value); return !!value
+    case 'full':
+      if(access)throw Error('Use operator controls.')
+      win.setFullScreen(!!value); return !!value
     case 'licenses': return fs.readFile(path.join(__dirname,'assets','credits.txt'),'utf8')
     default: throw Error('Unknown action.')
   }
@@ -378,6 +400,23 @@ app.whenReady().then(async () => {
       backgroundThrottling:!testing, devTools:testing, offscreen:testing}
   })
   if(testing)win.webContents.getPrintersAsync=async()=>simulated.queues.map(q=>({name:q.Name}))
+  let stalled, failures=[], closing=false, quitting=false
+  if(access?.kiosk)applyKiosk()
+  win.webContents.on('did-start-navigation',(_,url,inPlace,mainFrame)=>{
+    if(mainFrame&&!inPlace)access?.lock()
+  })
+  win.webContents.on('before-input-event',(event,input)=>{
+    if(!access?.kiosk)return
+    const key=input.key.toLowerCase()
+    if(['f5','f12'].includes(key)||input.control&&['r','w','p','o','n'].includes(key)||
+       input.alt&&['f4',' ','escape'].includes(key))event.preventDefault()
+  })
+  win.on('leave-full-screen',()=>{
+    if(access?.kiosk&&!closing&&!quitting){
+      win.setKiosk(true)
+      if(!win.isFullScreen())win.setFullScreen(true)
+    }
+  })
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
   win.webContents.on('will-navigate', e=>e.preventDefault())
   win.webContents.on('will-attach-webview',e=>e.preventDefault())
@@ -385,7 +424,8 @@ app.whenReady().then(async () => {
     try{return await request(...args)}
     catch(e){log('failed '+args[1],e.message);throw e}
   })
-  let stalled, failures=[], closing=false
+  app.on('before-quit',()=>{quitting=true})
+  win.on('session-end',()=>{quitting=true})
   win.on('unresponsive',()=>{
     clearTimeout(stalled)
     stalled=setTimeout(function recoverGuest(){
@@ -413,7 +453,10 @@ app.whenReady().then(async () => {
     failures.push(Date.now())
     setTimeout(()=>{if(!closing&&!win.isDestroyed())win.loadFile(index).catch(e=>log('reload',e.message))},1200)
   })
-  win.on('close',()=>{closing=true;clearTimeout(stalled);downloads.close()})
+  win.on('close',event=>{
+    if(access?.kiosk&&!quitting){event.preventDefault();return}
+    closing=true;clearTimeout(stalled);downloads.close()
+  })
   win.on('closed',()=>app.quit())
   await win.loadFile(index)
   if (!testing) win.show()

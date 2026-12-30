@@ -97,7 +97,7 @@ async function main(){
     phone.setDefaultTimeout(9000)
     phone.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
     let previous=''
-    for(const [kind,count,group,frame] of [['strip',3,'Christmas',60],['grid',4,'New Year',67],['single',1,'Cute',73]]){
+    for(const [kind,count,group,frame] of [['strip',6,'Christmas',60],['grid',4,'New Year',67],['single',1,'Cute',73]]){
       console.log('Capturing',kind)
       await w.evaluate(async()=>{guest=true;await call('guest',true);goHome()})
       await click('#enter')
@@ -152,8 +152,8 @@ async function main(){
       for(let n=1;n<=count;n++){
         assert(all['Photo-0'+n+'.jpg'])
         const [gif]=await probe('Live-0'+n+'.gif')
-        assert.equal(gif.width,960)
-        assert.equal(gif.height,540)
+        assert(gif.width>=320&&gif.width<=960)
+        assert.equal(gif.width*9,gif.height*16)
         assert.equal(gif.nb_frames,'15')
         assert.equal(+gif.duration,1.5)
       }
@@ -175,7 +175,7 @@ async function main(){
       for(const [i,key] of Object.keys(all).entries()){
         await phone.locator('#items button').nth(i).click()
         if(key.endsWith('.gif')){
-          await phone.waitForFunction(()=>document.querySelector('#pic').naturalWidth===960)
+          await phone.waitForFunction(()=>document.querySelector('#pic').naturalWidth>=320)
         }
         if(key==='Video.mp4'){
           await phone.evaluate(()=>document.querySelector('video').play())

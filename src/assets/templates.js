@@ -148,14 +148,13 @@ function arrange(geo,c,kind){
   const {w,h,m,count,footer}=geo
   const gap=Math.round(m*.68), aw=w-2*m,ah=h-2*m-footer
   if(kind==='strip'&&['first','last'].includes(style)){
-    const hero=style==='first'?0:count-1
-    const unit=(ah-gap*(count-1))/(count+.5)
-    let top=m
-    geo.rects=geo.rects.map((_,i)=>{
-      const height=unit*(i===hero?1.5:1),rect=[m,top,aw,height]
-      top+=gap+height
-      return rect
-    })
+    const bigRow=(ah-gap)*.56,smallRow=ah-gap-bigRow
+    const bigW=(aw-gap)*.55,pairW=aw-gap-bigW,smallW=(aw-3*gap)/4
+    geo.rects=style==='first'
+      ?[[m,m,bigW,bigRow],[m+bigW+gap,m,pairW,bigRow],
+        ...[0,1,2,3].map(i=>[m+i*(smallW+gap),m+bigRow+gap,smallW,smallRow])]
+      :[...[0,1,2,3].map(i=>[m+i*(smallW+gap),m,smallW,smallRow]),
+        [m,m+smallRow+gap,pairW,bigRow],[m+pairW+gap,m+smallRow+gap,bigW,bigRow]]
   }
   if(kind==='grid'&&['left','right'].includes(style)){
     const side=(aw-gap)*.37,main=aw-gap-side,small=(ah-2*gap)/3

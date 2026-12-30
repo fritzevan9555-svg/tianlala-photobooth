@@ -1,7 +1,13 @@
-TIANLALA PHOTOBOOTH  /  FLASHBOX 1.4.4
+TIANLALA PHOTOBOOTH  /  FLASHBOX 1.4.5
 Windows x64  •  Operator guide
 
 GET STARTED
+
+   On first launch, enter your own six-digit operator PIN twice. Do this
+   before letting guests use the booth. Keep a private copy. Each Windows
+   profile has its own PIN. There is no factory code. The booth starts in
+   locked fullscreen after setup. Tap the lock on the welcome screen and
+   enter your PIN to use Gallery, Settings or Exit full screen.
 
 1. Close Flashbox, run Flashbox-Setup.msi and open the Flashbox desktop
    shortcut. Setup installs for the current Windows account. If you previously
@@ -10,8 +16,8 @@ GET STARTED
    Compare its SHA-256 checksum with SHA256.txt and follow your PC's policies.
 
 2. For portable use, extract the whole ZIP and open Flashbox.exe inside the
-   Flashbox folder. Keep all files together. Click the gear or press Ctrl +
-   comma for Settings. Under Sharing, select Test QR to connect this PC.
+   Flashbox folder. Keep all files together. Press Ctrl + comma and
+   enter your PIN for Settings. Under Sharing, select Test QR to connect this PC.
    The official release connects automatically on the first mobile transfer.
    The portable app also offers Settings > Booth > Install on this PC.
    Choose one installation method per PC.
@@ -22,19 +28,22 @@ GET STARTED
    Click Test print, inspect the preview, then confirm Print for one real sheet.
    The separate Windows print dialog is available to an operator.
 
-4. Tap Click to Start, then select Strip, Grid or Single. Tap Choose a frame,
+4. Tap Click to Start, then select 6-Grid, 4-Grid or Single. Tap Choose a frame,
    preview the frame, then tap Open camera and Take photos.
    The countdown runs once per shot. Choose Stickers & more, change the frame or tap
    one thumbnail to retake. Save & finish writes the final JPEG. Print saves a
    copy first. Open Gallery to reprint, offer a new QR code or open the folder.
    If guest editing is disabled, the booth uses the event frame directly.
 
-5. Set up Settings > Booth > Guest mode when the hardware is ready. Save settings.
+5. Check Settings > Booth > Locked fullscreen for guests. Save settings.
    The booth opens full screen, hides operator controls, keeps the display awake
    while running and returns to the start screen after inactivity. Guests see
    a 15-second warning before an idle session discards unsaved shots.
-   Press Ctrl + Shift + G with a keyboard to leave guest mode.
-   F11 toggles full screen outside guest mode. Esc backs out or cancels a timer.
+   From the welcome screen, Ctrl + Shift + G or F11 asks for your PIN.
+   In a window, tap the fullscreen icon and enter your PIN to lock again.
+   Change the PIN in Settings > Booth. Closing Gallery or Settings returns
+   to the booth. Operator controls lock after 90 seconds of inactivity.
+   Five incorrect attempts pause PIN entry for 30 seconds.
 
    Guest mode persists across launches. It leaves Windows unlocked. Use a
    dedicated Windows account with the appropriate kiosk controls in public.
@@ -56,17 +65,17 @@ Settings > Start screen
 Settings > Frames
    Browse 120 styles and 43 decoration patterns. Adjust the title, frame,
    date, type, logo, color, border and corners. A PNG overlay is separate for
-   each layout. Use transparent openings over the photos. For strips use
-   600 × 1800 pixels. For grid and single use 1800 × 1200. Preview the crop.
-   Set three or four shots per strip in Devices. Choose Tianlala velvet and
+   each layout. Use transparent openings over the photos. Use 1800 × 1200 pixels
+   for 6-Grid, 4-Grid and Single. Preview the crop. Choose Tianlala velvet and
    Use welcome logo for a branded print. This copies the current logo. Repeat
    after changing your welcome logo. Check contrast against your frame color.
 
 Settings > Frames > Templates & stickers
-   Set Preview to Strip, Grid or Single before opening the editor. Each has
+   Set Preview to 6-Grid, 4-Grid or Single before opening the editor. Each has
    12 template choices. Use Instant print, Scrapbook, Cinema or Postage stamp,
    or try the special choices at the end. Feature left and Feature right use
-   all four grid shots. Big first shot and Big last shot fit both strip lengths.
+   all four grid shots. Big first shot and Big last shot highlight one hero
+   shot alongside the other five shots in the 6-Grid layout.
    Switching templates changes cropping. Check every face before printing.
 
    Browse all 120 frames or filter by collection. Options include Christmas,
@@ -82,7 +91,7 @@ Settings > Frames > Templates & stickers
    stickers, the arrow keys to move one and Delete to remove it.
 
    Choose Apply, then Save settings. Template choices and sticker positions
-   are saved separately for Strip, Grid and Single. An exported design carries
+   are saved separately for 6-Grid, 4-Grid and Single. An exported design carries
    all three. Old designs open with their existing frames and classic layouts.
 
 Guest photo review > Stickers & more
@@ -158,10 +167,11 @@ Windows backup or folder redirection may independently sync your Pictures
 folder. There is no automatic cleanup of local originals or thumbnails.
 Plan offload and deletion of both according to your event's retention policy.
 
-A strip is saved once digitally. A print sheet contains two identical strips.
-Grid and single photos fill one landscape sheet. The printer driver controls
-paper, margins, ribbon, borderless overscan and cutting. Check the center cut
-on real media. The software cannot confirm that a physical print came out.
+6-Grid, 4-Grid and single photos fill one landscape 4 × 6 sheet (with no
+cutting required on a Canon SELPHY CP1000). Earlier 600 × 1800 strips in the
+Gallery still print as two identical strips on one sheet. The printer driver
+controls paper, margins, ribbon, borderless overscan and cutting. Check the
+edges on real media. The software cannot confirm that a physical print came out.
 
 If a print stalls, inspect the output tray and the Windows queue. Flashbox
 remembers an unconfirmed job across restarts. Leave guest mode, open Settings
@@ -196,8 +206,7 @@ the 16 MiB transfer limit. Print layouts and video keep their own dimensions.
 GIF dimensions depend on the available space in the album.
 
 Flashbox waits for new camera frames before enabling the shutter and taking
-each picture. After a disconnect, completed shots in the current strip or
-grid stay in memory. Reconnect the selected camera, then press Continue to
+each picture. After a disconnect, completed shots in the current grid stay in memory. Reconnect the selected camera, then press Continue to
 take the missing shots. Cancel, leaving the session or the guest idle reset
 clears a partial sequence. When QR albums are enabled, each photo requires
 new video frames on both sides of the shutter. A failed retake keeps the

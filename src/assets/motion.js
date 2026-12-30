@@ -186,8 +186,10 @@ function fitAlbumPhotos(album,shots,bytes){
 async function fitLiveAlbum(live,album,uri,shots,valid){
   const total=live.gifs.reduce((sum,bytes)=>sum+bytes.length,0)
   const available=()=>albumBudget-live.video.length-Math.ceil((uri.length+album.stills.reduce((n,s)=>n+s.length,0))*.75)
-  const reserve=Math.min(total,shots.length*2100000)
-  fitAlbumPhotos(album,shots,albumBudget-live.video.length-Math.ceil(uri.length*.75)-reserve)
+  const remaining=albumBudget-live.video.length-Math.ceil(uri.length*.75)
+  // Keep space for both stills and GIFs in 6-shot albums so the photo budget never goes negative.
+  const reserve=Math.max(0,Math.min(total,shots.length*2100000,Math.floor(remaining*.72)))
+  fitAlbumPhotos(album,shots,Math.max(0,remaining-reserve))
   if(total<=available())return
   // Keep small loops intact and share unused space among longer encodings.
   const order=live.gifs.map((g,i)=>i).sort((a,b)=>live.gifs[a].length-live.gifs[b].length)
@@ -204,9 +206,10 @@ async function fitLiveAlbum(live,album,uri,shots,valid){
   }
 }
 function makeMotionAlbum(shots){
-  const strip=makeCanvas(1,1)
-  compose(strip,shots,'strip',edit,'Original',sessionDate)
-  return {stills:shots.map(s=>shotJPEG(s)),booth:strip.toDataURL('image/jpeg',.97)}
+  const sheet=makeCanvas(1,1)
+  const frames=Array.from({length:6},(_,i)=>shots[i%shots.length])
+  compose(sheet,frames,'strip',edit,'Original',sessionDate)
+  return {stills:shots.map(s=>shotJPEG(s)),booth:sheet.toDataURL('image/jpeg',.97)}
 }
 async function recap(stills,valid,existingBytes){
   const shots=await Promise.all(stills.map(decodeImage))

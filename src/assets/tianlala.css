@@ -86,10 +86,9 @@
 }
 .format-art img{width:100%;height:100%;min-width:0;min-height:0;object-fit:cover}
 .signature [data-layout=strip] .format-art{
-  width:auto;height:60%;aspect-ratio:1/2.36;grid-template-rows:repeat(3,minmax(0,1fr));padding:2.5cqw;gap:1.6cqw;
-  transform:translate(-50%,-50%) rotate(-7deg)
+  width:min(76%,29vh);aspect-ratio:1.44;grid-template:repeat(2,minmax(0,1fr))/repeat(3,minmax(0,1fr));
+  padding:3cqw;gap:1.8cqw;transform:translate(-50%,-50%)
 }
-.signature [data-layout=strip][data-count="4"] .format-art{grid-template-rows:repeat(4,minmax(0,1fr));aspect-ratio:1/2.7}
 .signature [data-layout=grid] .format-art{grid-template:repeat(2,minmax(0,1fr))/repeat(2,minmax(0,1fr));aspect-ratio:1.22}
 .signature [data-layout=single] .format-art{transform:translate(-50%,-50%) rotate(5deg);padding-bottom:7cqw}
 .signature #start{width:min(58%,645px);font-size:clamp(20px,2cqw,32px);min-height:clamp(56px,8.3vh,85px)}
@@ -109,6 +108,10 @@
 .signature .split .proof{height:calc(98vh - var(--header))}
 .signature dialog:focus-visible{outline-color:var(--gold)}
 .signature .section{margin-top:clamp(12px,1.85vh,24px)}
+.signature .edits:has(#retakes button:nth-child(5)){padding-block:clamp(14px,1.8vh,24px)}
+.signature .edits:has(#retakes button:nth-child(5)) .section{margin-top:clamp(9px,1.25vh,18px)}
+.signature .edits:has(#retakes button:nth-child(5)) .actions{margin-top:clamp(10px,1.4vh,18px)}
+.signature .edits:has(#retakes button:nth-child(5)) .actions .row{margin:7px 0}
 .signature .section h3{margin-bottom:8px}
 .signature .page select{color:#2a1914;background:var(--ivory);border-color:#d1af8f}
 .signature .page .colors :is(button,input){border:1px solid #ffebd89e}

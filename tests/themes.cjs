@@ -64,7 +64,7 @@ async function check(){
       start()
     })
     await screenshot('velvet-capture')
-    await w.evaluate(()=>{photos=demoShots.slice(0,3);stopCamera();review()})
+    await w.evaluate(()=>{photos=demoShots.slice(0,6);stopCamera();review()})
     await screenshot('velvet-review')
     console.log('Save / print bottom',await w.evaluate(()=>[$('save').getBoundingClientRect().bottom,$('print').getBoundingClientRect().bottom,innerHeight]))
     await w.evaluate(()=>offerDownload())

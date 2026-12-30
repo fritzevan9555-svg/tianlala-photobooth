@@ -21,7 +21,7 @@ function openEditor(tab,operator,initialDesign=null){
   const sample=operator||beforeCamera
   studio={operator,beforeCamera,kind,data,shots:sample?demoShots:photos,look:sample?'Original':filter,date:sample?new Date():sessionDate,
     base:makeCanvas(1,1),index:data.stickers[kind].length-1,history:[],tab:null,stickerGroup:0,frameGroup:-1}
-  $('pickerTitle').textContent=beforeCamera?'Choose a frame':'Design your '+({strip:'strip',grid:'grid',single:'photo'})[kind]
+  $('pickerTitle').textContent=beforeCamera?'Choose a frame':'Design your '+({strip:'6-photo grid',grid:'4-photo grid',single:'photo'})[kind]
   $('themePicker').classList.toggle('before-camera',beforeCamera)
   $('frameBack').hidden=$('currentFrame').hidden=!beforeCamera
   $('undoArt').hidden=$('cancelArt').hidden=$('artTabs').hidden=beforeCamera
@@ -84,13 +84,12 @@ function addSticker(id,copy){
   const n=placed().length
   if(n>=maxStickers){toast('Remove a sticker to add another.');return}
   rememberArt()
-  const strip=studio.kind==='strip'
   const area=geometry(studio.data,studio.kind).rects
   const rect=area[Math.floor(n/2)%area.length]
   const edge=n%2===0 ? .18 : .82
   const item=copy?{...copy,x:copy.x>.7?copy.x-.09:copy.x+.09,y:copy.y>.7?copy.y-.06:copy.y+.06}:
-    {id,x:edge,y:(rect[1]+rect[3]*.77)/studio.base.height,size:strip ? .31 : .23,angle:0}
-  if(studio.kind==='grid'&&!copy){
+    {id,x:edge,y:(rect[1]+rect[3]*.77)/studio.base.height,size:.23,angle:0}
+  if((studio.kind==='grid'||studio.kind==='strip')&&!copy){
     const target=area[n%area.length]
     item.x=(target[0]+target[2]*edge)/studio.base.width
     item.y=(target[1]+target[3]*.74)/studio.base.height
@@ -274,7 +273,7 @@ function renderChoices(){
     })
     b.dataset.choice=id
     b.setAttribute('aria-pressed',String(id===(templates?templateFor(data,kind):data.frame)))
-    const preview=kind==='strip'?makeCanvas(128,384):makeCanvas(282,188)
+    const preview=makeCanvas(282,188)
     b.prepend(preview);gallery.append(b)
     renderQueue.push(()=>{
       if(templates)demo.templates[kind]=id

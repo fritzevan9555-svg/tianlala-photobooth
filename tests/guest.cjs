@@ -50,7 +50,7 @@ async function check(){
     browser=await chromium.launch({headless:true,executablePath:process.env.FLASHBOX_TEST_BROWSER||shell})
     const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
     await phone.goto(url)
-    await phone.waitForFunction(()=>document.getElementById('pic').naturalWidth===600)
+    await phone.waitForFunction(()=>document.getElementById('pic').naturalWidth===1800)
     await phone.screenshot({path:path.join(root,'phone-strip.png')})
     console.log('PASS unpaired recovery, single saved copy, QR privacy reset, link retrieval after reset')
     const name=await w.evaluate(async()=>{

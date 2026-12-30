@@ -53,13 +53,12 @@ async function soak(){
       const pause=started+i*interval-Date.now()
       if(pause>0)await new Promise(resolve=>setTimeout(resolve,pause))
       const kind=['strip','single','grid','strip'][i%4]
-      const count=[3,1,4,4][i%4]
+      const count=[6,1,4,6][i%4]
       const qr=qrEvery>0&&i%qrEvery===0
       await w.evaluate(({kind,count,qr})=>{
         if(page!=='home'||liveStream||saved||photos.length||$('printer').open)throw Error('Session did not clear')
         config.shareMode=qr?'local':'off'
         config.delay=qr?1:0
-        config.stripCount=count===4?4:3
         choose(kind);start()
       },{kind,count,qr})
       await w.waitForFunction(()=>!$('shutter').disabled||!$('failure').hidden)

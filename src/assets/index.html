@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="tianlala.css">
   <link rel="stylesheet" href="editor.css">
+  <link rel="stylesheet" href="operator.css">
   <script src="ui.js" defer></script>
   <script src="print.js" defer></script>
   <script src="stickers.js" defer></script>
@@ -15,6 +16,7 @@
   <script src="settings.js" defer></script>
   <script src="editor.js" defer></script>
   <script src="motion.js" defer></script>
+  <script src="operator.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -31,6 +33,7 @@
       <span class="divider"></span>
     </nav>
     <button id="fullBtn" class="plain square" data-icon="full" aria-label="Full screen" title="Full screen (F11)"></button>
+    <button id="operatorBtn" hidden class="plain square" data-icon="lock" aria-label="Operator controls" title="Operator controls (Ctrl + Shift + G)"></button>
   </header>
 
   <main id="home" class="page">
@@ -46,8 +49,8 @@
         <h1><b id="firstLine">Strike a</b><br><span><b id="lastLine">pose!</b><svg aria-hidden="true" viewBox="0 0 310 32"><path d="M6 24Q128 -4 303 13Q196 8 33 28" fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-width="5"/></svg></span></h1>
         <p class="lead">Choose your format</p>
         <div id="layouts" role="group" aria-label="Capture format">
-          <button data-layout="strip" aria-pressed="true"><span class="shape strip"></span>Strip</button>
-          <button data-layout="grid" aria-pressed="false"><span class="shape grid"></span>Grid</button>
+          <button data-layout="strip" aria-pressed="true"><span class="shape strip"></span>6-Grid</button>
+          <button data-layout="grid" aria-pressed="false"><span class="shape grid"></span>4-Grid</button>
           <button data-layout="single" aria-pressed="false"><span class="shape single"></span>Single</button>
         </div>
         <button id="start" class="primary wide big">Start session <span data-icon="arrow"></span></button>
@@ -144,7 +147,7 @@
         <div class="tabs"><button type="button" data-tab="styleTab">Frames</button><button type="button" data-tab="startTab">Start screen</button><button type="button" data-tab="cameraTab">Devices</button><button type="button" data-tab="sharingTab">Sharing</button><button type="button" data-tab="boothTab">Booth</button></div>
         <div id="styleTab" class="panel">
           <div class="style-fields">
-            <div class="row pair"><label>Preset<select id="frame"></select></label><label>Preview<select id="previewLayout"><option value="strip">Strip</option><option value="grid">Grid</option><option value="single">Single</option></select></label></div>
+            <div class="row pair"><label>Preset<select id="frame"></select></label><label>Preview<select id="previewLayout"><option value="strip">6-Grid</option><option value="grid">4-Grid</option><option value="single">Single</option></select></label></div>
             <button class="secondary" type="button" data-icon="gallery" id="browseThemes">Browse 120 frames</button>
             <button class="secondary" type="button" data-icon="sticker" id="paperEditor">Templates &amp; stickers</button>
             <p class="hint" id="paperInfo"></p>
@@ -164,14 +167,14 @@
             <p class="hint" id="overlayHint"></p>
             <input type="file" id="overlayFile" hidden accept="image/png">
           </div>
-          <div class="frame-proof"><canvas id="samplePreview" aria-label="Sample photo strip"></canvas></div>
+          <div class="frame-proof"><canvas id="samplePreview" aria-label="Sample photo preview"></canvas></div>
         </div>
         <div id="startTab" class="panel" hidden>
           <label>Booth theme<select id="skin"><option value="match">Match the welcome screen</option><option value="velvet">Tianlala velvet</option><option value="noir">Charcoal &amp; gold</option><option value="studio">Studio light</option></select></label>
           <div class="row pair"><label>Booth name<input type="text" id="brand" maxlength="26"></label><label>Start button<input type="text" id="cta" maxlength="24"></label></div>
           <div class="row pair"><label>Headline<input type="text" id="greeting" maxlength="28"></label><label>Second line<input type="text" id="highlight" maxlength="28"></label></div>
           <div class="row pair"><label>Background<input type="color" id="paperColor"></label><label>Text<input type="color" id="textColor"></label><label>Accent<input type="color" id="accent"></label></div>
-          <div class="row pair"><label>Art style<select id="artMode"><option value="velvet">Tianlala · velvet</option><option value="classic">Photo strips</option><option value="plain">Text only</option><option value="poster">Tap anywhere poster</option></select></label><label>Format<select id="fixed"><option value="">Guest chooses</option><option value="strip">Strip</option><option value="grid">Grid</option><option value="single">Single</option></select></label></div>
+          <div class="row pair"><label>Art style<select id="artMode"><option value="velvet">Tianlala · velvet</option><option value="classic">Photo strips</option><option value="plain">Text only</option><option value="poster">Tap anywhere poster</option></select></label><label>Format<select id="fixed"><option value="">Guest chooses</option><option value="strip">6-Grid</option><option value="grid">4-Grid</option><option value="single">Single</option></select></label></div>
           <div class="row pair" id="velvetFields"><label>Button color<input type="color" id="startColor"></label><label>Logo size<input type="range" min="25" max="85" id="markSize"></label></div>
           <div class="row" id="logoFields"><button type="button" id="startMarkBtn" class="secondary" data-icon="upload">Welcome logo</button><button type="button" class="plain" id="clearMark">Remove</button><input hidden type="file" id="startMarkFile" accept="image/png,image/jpeg,image/webp"></div>
           <div class="row"><button type="button" id="bgBtn" class="secondary" data-icon="upload">Background image</button><button type="button" class="plain" id="clearBg">Remove</button><input hidden type="file" id="bgFile" accept="image/png,image/jpeg,image/webp"></div>
@@ -209,10 +212,7 @@
           <label>Setup guide<select id="foundModels"></select></label>
           <div><strong id="modelSource"></strong><p class="hint" id="setupGuide"></p></div><button class="secondary" type="button" id="modelSite">Open support or reference</button>
           <div class="row"><button type="button" class="plain" id="canonDriver">Canon CP1000 driver</button><button type="button" class="plain" id="updates">Windows Update</button></div></details>
-          <div class="row pair">
-            <label>Countdown<select id="delay"><option value="1">1 second</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
-            <label>Photos per strip<select id="stripCount"><option value="3">3 photos</option><option value="4">4 photos</option></select></label>
-          </div>
+          <label>Countdown<select id="delay"><option value="1">1 second</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
           <label class="check">Mirror preview and saved photos<input type="checkbox" id="flip"></label>
           <label class="check">Countdown sounds<input type="checkbox" id="sounds"></label>
           <label class="check">Try with sample photos<input type="checkbox" id="sampleMode"></label>
@@ -235,12 +235,13 @@
         </div>
         <div id="boothTab" class="panel" hidden>
           <h3>Photos folder</h3><p class="hint" id="folderPath"></p>
-          <label class="check">Guest mode<input type="checkbox" id="guest"></label>
-          <p class="hint">Hides the gallery and settings, keeps the display awake and starts full screen on the next launch. Press <b>Ctrl + Shift + G</b> to exit guest mode. Windows stays unlocked.</p>
+          <label class="check">Locked fullscreen for guests<input type="checkbox" id="guest"></label>
+          <p class="hint">Keeps the screen awake and opens full screen on launch. Tap the lock or press <b>Ctrl + Shift + G</b> on the welcome screen and enter your PIN to leave. Windows shortcuts can still switch apps.</p>
+          <button type="button" id="changePin" class="secondary" data-icon="lock">Change operator PIN</button>
           <label>Reset inactive guest sessions after<select id="idleSeconds"><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option></select></label>
           <p class="hint">Guests see a warning before the screen resets. Unsaved photos are discarded.</p>
           <label class="check">Allow printing<input type="checkbox" id="allowPrint"></label>
-          <p class="hint">A 4 × 6 sheet fits two matching strips or one full-size grid or photo.</p>
+          <p class="hint">Each 4 × 6 sheet fits one full-size 6-grid, 4-grid or single photo.</p>
           <label class="check">Guests can edit frames, templates and stickers<input type="checkbox" id="allowEdit"></label>
           <h3>Copy your design to another booth</h3>
           <div class="row"><button class="secondary" type="button" id="designSave" data-icon="save">Export design</button><button class="secondary" type="button" id="designOpen" data-icon="upload">Import design</button></div>
@@ -317,6 +318,23 @@
   <dialog id="confirm" class="small"><div class="scroll"><h2>Start over?</h2><p>Unsaved photos and clips will be discarded.</p></div><div class="modal-foot"><button class="plain" data-close>Keep editing</button><button class="primary" id="discardYes">Start over</button></div></dialog>
   <dialog id="legal"><div class="modal-head"><h2>Font licenses</h2><button class="plain square" data-close data-icon="x" aria-label="Close licenses"></button></div><pre class="scroll"></pre></dialog>
   <div id="toast" role="status" hidden></div>
+  <dialog id="operator" aria-labelledby="pinTitle" aria-describedby="pinHint">
+    <button id="pinCancel" class="plain square" aria-label="Cancel operator access" data-icon="x"></button>
+    <div class="pinBadge" data-icon="lock"></div>
+    <h2 id="pinTitle" tabindex="-1" autofocus></h2>
+    <p id="pinHint" aria-live="polite"></p>
+    <div id="pinEntry">
+      <div id="pinDots" role="img" aria-label="Empty PIN"></div>
+      <div id="pinPad"></div>
+      <p id="pinStatus" role="status"></p>
+    </div>
+    <div id="operatorMenu" hidden>
+      <button id="opGallery" data-icon="gallery">Gallery</button>
+      <button id="opSettings" data-icon="settings">Settings</button>
+      <button id="opWindow" data-icon="exit">Exit full screen</button>
+      <button id="opReturn" data-icon="lock">Return to booth</button>
+    </div>
+  </dialog>
   <button class="primary" id="endPreview" hidden>Back to settings</button>
   <button class="primary" id="idleNotice" hidden></button>
 </div>

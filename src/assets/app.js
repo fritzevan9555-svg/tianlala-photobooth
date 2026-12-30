@@ -9,7 +9,8 @@ function navigate(target) {
   page=target
   pages.forEach(el=>el.hidden=el.id!==page)
   $('homeTools').hidden=guest||target!=='home'
-  $('fullBtn').hidden=guest
+  $('fullBtn').hidden=guest||!!pinAccess&&target!=='home'
+  $('operatorBtn').hidden=!pinAccess||!guest||target!=='home'
   $('demoLabel').hidden=!(target==='home'?config.sampleMode:sampleRun) || !['home','capture','review','motion'].includes(target)
   if(target!=='home') {
     $('backdrop').hidden=true
@@ -23,7 +24,7 @@ async function setFull(on) {
   const title=fullscreen?'Exit full screen':'Full screen'
   $('fullBtn').title=title+' (F11)';$('fullBtn').setAttribute('aria-label',title)
 }
-$('fullBtn').onclick=()=>setFull(!fullscreen)
+$('fullBtn').onclick=()=>requirePin('fullscreen')
 function choose(kind,c=config) {
   layout=kind
   for (const el of all('#layouts [data-layout]'))el.setAttribute('aria-pressed',String(el.dataset.layout===layout))
@@ -35,7 +36,7 @@ function choose(kind,c=config) {
 all('#layouts [data-layout]').forEach(el=>el.onclick=()=>choose(el.dataset.layout))
 // Use small copies of the bundled sample shots. The format picker never loads guest media.
 let formatImages
-function formatPreviews(count){
+function formatPreviews(){
   if(!formatImages)formatImages=demoShots.map(shot=>{
     const tile=makeCanvas(320,210)
     crop(tile.getContext('2d'),shot,0,0,320,210)
@@ -43,19 +44,17 @@ function formatPreviews(count){
   })
   for(const el of all('#layouts [data-layout]')){
     const kind=el.dataset.layout
-    if(el.querySelector('.format-art')&&(kind!=='strip'||el.dataset.count===String(count)))continue
-    el.querySelector('.format-art')?.remove()
+    if(el.querySelector('.format-art'))continue
     const art=document.createElement('span')
     art.className='format-art'
     art.setAttribute('aria-hidden','true')
-    const sets={strip:[0,1,2,3].slice(0,count),grid:[3,2,1,5],single:[0]}
+    const sets={strip:[0,1,2,3,4,5],grid:[3,2,1,5],single:[0]}
     for(const i of sets[kind]){
       const tile=new Image(320,210)
       tile.alt=''
       tile.src=formatImages[i]
       art.append(tile)
     }
-    el.dataset.count=String(count)
     el.prepend(art)
   }
 }
@@ -74,7 +73,7 @@ function paintHome(c,skipPoster=false) {
   style.setProperty('--action',c.startColor)
   style.setProperty('--on-action',contrast(c.startColor))
   style.setProperty('--title-length',Math.min(1,16/Math.max(1,c.greeting.length+c.highlight.length)))
-  if(signature&&demoShots.length)formatPreviews(c.stripCount)
+  if(signature&&demoShots.length)formatPreviews()
   style.setProperty('--home-bg',c.paperColor)
   style.setProperty('--home-ink',c.textColor)
   style.setProperty('--home-accent',c.accent)
@@ -117,6 +116,7 @@ function paintHome(c,skipPoster=false) {
   choose(c.fixed||layout,c)
 }
 function goHome() {
+  endOperator()
   gifSession.abort()
   gifSession=new AbortController()
   liveShots=new WeakMap()
@@ -532,6 +532,7 @@ function dateLabel(name) {
 }
 let galleryTicket=0
 async function gallery(start=0) {
+  if(pinAccess&&!operatorActive)return
   clearPlayback()
   clearTransfer()
   const ticket=++galleryTicket
@@ -567,7 +568,7 @@ async function gallery(start=0) {
     try{img.src=await call('thumb',name)}catch{if(ext==='jpg'){b.disabled=true;b.textContent='Unavailable'}else img.remove()}
   }
 }
-$('galleryBtn').onclick=()=>gallery()
+$('galleryBtn').onclick=()=>requirePin('gallery')
 $('previous').onclick=()=>gallery(galleryOffset-24)
 $('next').onclick=()=>gallery(galleryOffset+24)
 $('toGallery').onclick=()=>gallery(galleryOffset)
@@ -577,6 +578,11 @@ $('firstSession').onclick=()=>{goHome();pickFrame()}
 window.addEventListener('keydown',e=>{
   if (e.repeat||printing||document.querySelector('dialog[open]'))return
   if(previewing){if(e.key==='Escape')$('endPreview').click();return}
+  if(pinAccess&&(e.key==='F11'||e.ctrlKey&&e.shiftKey&&e.code==='KeyG'||e.ctrlKey&&e.code==='Comma')){
+    e.preventDefault()
+    if(page==='home')requirePin(e.code==='Comma'?'settings':guest?'menu':'fullscreen')
+    return
+  }
   if(e.ctrlKey&&e.shiftKey&&e.code==='KeyG'&&guest) {
     guest=false;config.guest=false;call('guest',false);storeConfig(config);setFull(false);navigate(page)
     if(page==='home')paintHome(config)
@@ -590,7 +596,7 @@ window.addEventListener('keydown',e=>{
     else if(page==='detail')$('toGallery').click()
     else if(page==='gallery')goHome()
     else if(page==='home'&&['poster','velvet'].includes(config.artMode)&&$('poster').hidden&&$('velvet').hidden)goHome()
-    else if(fullscreen&&!guest)setFull(false)
+    else if(fullscreen&&!guest&&!pinAccess)setFull(false)
   }
   if(e.code==='Space'&&!['BUTTON','INPUT','SELECT'].includes(e.target.tagName)){
     if(page==='home'||page==='capture')e.preventDefault()
@@ -602,6 +608,9 @@ async function init() {
   $('app').inert=true
   try {
     const info=await call('init')
+    if(info.operator!==undefined)pinAccess=info.operator
+    if(pinAccess)pinRetry=pinAccess.wait?Date.now()+pinAccess.wait:0
+    $('changePin').hidden=!pinAccess
     $('loginRow').hidden=!info.installed
     loginEnabled=info.login
     $('install').hidden=$('installInfo').hidden=info.installed
@@ -610,16 +619,23 @@ async function init() {
     await Promise.all([sheetImage.decode(),document.fonts.load('700 54px Marker'),document.fonts.load('700 50px Display'),document.fonts.ready])
     demoShots=Array.from({length:6},(_,i)=>sample(i))
     await loadConfig()
-    guest=config.guest
-    await call('guest',guest)
-    if(guest)await setFull(true)
+    if(!pinAccess){
+      guest=config.guest
+      await call('guest',guest)
+      if(guest)await setFull(true)
+    }
   } catch(e){showError(e)}
-  finally {goHome();$('app').inert=false}
+  finally {
+    goHome()
+    $('app').inert=false
+    if(pinAccess?.setup||pinAccess?.unavailable)requirePin('setup')
+  }
 }
 for (const event of ['pointerdown','keydown','input','wheel'])window.addEventListener(event,()=>{
   lastActive=Date.now();$('idleNotice').hidden=true
 },true)
 function idleCheck() {
+  if(pinDialog.open||operatorActive)return
   const welcome=page==='home'&&!studio?.beforeCamera&&(document.querySelector('.welcome').hidden||!['poster','velvet'].includes(config.artMode))
   if(!guest||busy||printing||$('review').inert||$('motion').inert||welcome){
     lastActive=Date.now();return

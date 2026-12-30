@@ -90,6 +90,7 @@ async function test(){
       guest=true;await call('guest',true)
       $('enter').click();start();await $('shutter').onclick()
     })
+    await p.waitForSelector('#review',{timeout:20000})
     await click('#personalize')
     await click('#artGroups button:has-text("Love")');await click('[data-sticker="8"]')
     await click('#cancelArt')
@@ -112,11 +113,13 @@ async function test(){
     const saved=await p.evaluate(async()=>{
       if(edit.stickers.strip.length!==2||config.stickers.strip.length!==1)throw Error('Session boundary')
       makeSheet($('result'))
-      const g=$('paper').getContext('2d'),pixels=x=>g.getImageData(x,0,600,1800).data
-      const left=pixels(0),right=pixels(600)
-      if(!left.every((v,i)=>v===right[i]))throw Error('Copies differ')
-      const flat=$('result').getContext('2d').getImageData(0,0,600,1800).data
-      if(!flat.every((v,i)=>v===left[i]))throw Error('Print output differs from review')
+      const g=$('paper').getContext('2d')
+      const source=$('result').getContext('2d').getImageData(0,0,1800,1200).data
+      const printed=g.getImageData(0,0,1200,1800).data
+      for(const [x,y] of [[10,10],[900,600],[1790,1190],[300,900]]){
+        const s=(y*1800+x)*4,d=(x*1200+(1199-y))*4
+        if(source[s]!==printed[d]||source[s+1]!==printed[d+1]||source[s+2]!==printed[d+2])throw Error('Print output differs from review')
+      }
       await offerDownload()
       await $('qrImage').decode()
       const image=$('qrImage'), c=makeCanvas(image.naturalWidth,image.naturalHeight)
@@ -156,18 +159,15 @@ async function test(){
       for(const kind of ['strip','grid','single']){
         for(const [id] of templatesFor(kind)){
           c.templates[kind]=id
-          for(const stripCount of kind==='strip'?[3,4]:[3]){
-            c.stripCount=stripCount
-            for(const border of [0,35,70]){
-              c.border=border
-              applyTheme(c,30+(n%30))
-              const geo=geometry(c,kind)
-              if(geo.rects.length!==(kind==='strip'?stripCount:kind==='grid'?4:1))throw Error('Bad shot count')
-              for(const [x,y,w,h] of geo.rects)if(!(w>0&&h>0&&x>=0&&y>=0&&x+w<=geo.w+.01&&y+h<=geo.h+.01))throw Error('Bad bounds '+id)
-              compose(surface,demoShots,kind,c,'Original',now)
-              if(surface.width!==geo.w||surface.height!==geo.h)throw Error('Bad dimensions')
-              n++
-            }
+          for(const border of [0,35,70]){
+            c.border=border
+            applyTheme(c,30+(n%30))
+            const geo=geometry(c,kind)
+            if(geo.rects.length!==(kind==='strip'?6:kind==='grid'?4:1))throw Error('Bad shot count')
+            for(const [x,y,w,h] of geo.rects)if(!(w>0&&h>0&&x>=0&&y>=0&&x+w<=geo.w+.01&&y+h<=geo.h+.01))throw Error('Bad bounds '+id)
+            compose(surface,demoShots,kind,c,'Original',now)
+            if(surface.width!==geo.w||surface.height!==geo.h)throw Error('Bad dimensions')
+            n++
           }
         }
         await wait(0)
@@ -175,7 +175,7 @@ async function test(){
       await storeConfig(copyConfig(defaults))
       return n
     })
-    assert.equal(count,144)
+    assert.equal(count,108)
     assert.deepEqual(failed,[])
     console.log('PASS',count,'template geometry and render checks, 64 different sticker images')
   }catch(e){

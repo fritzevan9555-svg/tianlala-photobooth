@@ -154,7 +154,7 @@ test('a mid-strip disconnect resumes with the missing shot only after the shutte
   assert(await w.evaluate(async()=>{
     const first=photos[0]
     await $('shutter').onclick()
-    return page==='review'&&photos.length===3&&photos[0]===first&&!liveStream
+    return page==='review'&&photos.length===6&&photos[0]===first&&!liveStream
   }))
 })
 test('an idle reset after a camera failure forgets a partially captured strip',async()=>{

@@ -1,0 +1,46 @@
+#operatorBtn{width:50px;height:50px;border-radius:50%;pointer-events:auto}
+#operatorBtn .ico{width:21px;height:21px}
+.velvet-mode #operatorBtn,.poster-mode #operatorBtn{color:#fff8e9;background:#1c040581;opacity:.8}
+#operatorBtn:hover:enabled,#operatorBtn:focus-visible{background:#491315;color:#ffd679;opacity:1}
+#operator{
+  width:min(400px,94vw);text-align:center;color:#fff8eb;
+  padding:clamp(18px,4vh,34px) 34px 16px;border:1px solid #c5955f;
+  background:radial-gradient(ellipse at top,#651922 0%,#360c11 48%,#25080b 100%);
+  box-shadow:0 20px 80px #12030480;overflow-y:auto
+}
+#operator::backdrop{background:#180406aa;backdrop-filter:blur(9px)}
+#operator h2{font-size:clamp(25px,4.2vh,30px);letter-spacing:-.035em}
+#operator .pinBadge{
+  display:grid;place-items:center;align-self:center;color:#ffd374;
+  height:52px;width:52px;border:1px solid #ffda8a66;background:#30070766;
+  border-radius:50%;margin-bottom:15px;flex:none
+}
+.pinBadge .ico{height:25px;width:25px}
+#pinCancel{position:absolute;right:10px;top:10px;color:#ffefdc}
+#pinHint{font-size:15px;line-height:1.4;color:#f3d9c2;margin:9px auto 0;text-wrap:balance}
+#pinDots{display:flex;gap:17px;justify-content:center;margin:clamp(14px,3vh,25px) auto}
+#pinDots span{width:14px;height:14px;border:1.5px solid #ffe3aa99;border-radius:50%}
+#pinDots .filled{background:#ffd373;border-color:#ffd373}
+#pinPad,#operatorMenu{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#pinPad button,#operatorMenu button{
+  height:clamp(48px,7.8vh,64px);border-radius:16px;color:inherit;
+  font-size:25px;font-weight:650;border:1px solid #ffebca40;background:#fff3d910;
+  font-variant-numeric:tabular-nums;touch-action:manipulation
+}
+#pinPad .pinEdit{font-size:15px;background:none;border-color:transparent;color:#ffd688}
+#operator button:hover:enabled{background:#ffe5b02b}
+#operator button:active:enabled{background:#ffdc8c;color:#390c10}
+#operator button:focus-visible{outline:3px solid #ffd373;outline-offset:2px}
+#operator:focus-visible{outline:none}
+#pinStatus{min-height:21px;font-size:14px;font-weight:600;color:#ffda89;margin-top:13px}
+#operatorMenu{grid-template-columns:1fr;gap:12px;margin:22px 0 12px}
+#operatorMenu button{font-size:17px;justify-content:flex-start;padding:0 22px;gap:14px}
+#operatorMenu #opReturn{justify-content:center;background:#ffd373;color:#3e0a0c}
+#operatorMenu #opReturn:hover{background:#ffe09b}
+@media(max-height:610px){
+  #operator{padding:22px 26px 9px}
+  #operator .pinBadge{display:none}
+  #pinPad{gap:7px}
+  #pinHint{font-size:14px}
+  #pinStatus{margin-top:9px}
+}
