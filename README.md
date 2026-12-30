@@ -14,11 +14,13 @@
 
 Flashbox is a Windows photo booth built for Tianlala Serpong. Guests can retake a single shot, decorate a strip, print a copy for each friend and save the whole session to a phone. Capture, editing and printing work offline. The official Windows release connects to the shared Serpong download service automatically, so guests can use mobile data.
 
-> **[What’s new in 1.4.3](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/tag/v1.4.3)**
+> **[Flashbox 1.4.4 for Windows x64](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/tag/v1.4.4)**
 >
-> **Sharper live GIFs.** New loops export at up to 960 × 540, four times the previous pixel count. A shared color palette keeps backgrounds steady. Larger albums can use smaller GIFs to keep all 15 frames in each loop.
+> **Updating from 1.4.3?** Close Flashbox and run the [1.4.4 installer](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/download/v1.4.4/Flashbox-Setup.msi) under the same Windows account. This release refreshes the Windows packages and keeps the same capture and sharing features.
 >
-> **Higher-resolution photos.** Choose **Highest available · Auto** to request the camera’s largest native size, including 4K on supported hardware. Check **Test camera** for the resolution the camera delivers.
+> **Live GIFs.** Loops export at up to 960 × 540. A shared color palette keeps backgrounds steady. Larger albums can use smaller GIFs to keep all 15 frames in each loop.
+>
+> **Camera resolution.** Choose **Highest available · Auto** to request the camera’s largest native size, including 4K on supported hardware. Check **Test camera** for the resolution the camera delivers.
 
 ## Your first event
 
@@ -39,7 +41,7 @@ A three-shot strip gives guests **eight downloads**. Tap any thumbnail to previe
 | --- | --- |
 | `Booth.jpg` | The finished strip with the chosen frame and stickers |
 | `Photo-01.jpg` through `Photo-03.jpg` | Each approved photo without the frame |
-| `Live-01.gif` through `Live-03.gif` | A live 1.5-second loop for each shot, up to 960 × 540 in version 1.4.3 |
+| `Live-01.gif` through `Live-03.gif` | A live 1.5-second loop for each shot, up to 960 × 540 |
 | `Video.mp4` | All three live moments in order, in one silent 4.5-second video |
 
 **Every photo layout includes motion in the QR album.** Choose Strip, Grid or Single. With QR sharing enabled, the camera captures a short burst around each shutter press. The still and its loop are replaced together on a retake. Tap **Save to phone** to open the album. A single photo gives four files and a four-shot grid gives ten. The video can fall back to WebM.

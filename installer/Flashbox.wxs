@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="*" UpgradeCode="23D674F3-A00F-46D6-8045-74E077F9CFE8" Name="Tianlala Flashbox" Manufacturer="Tianlala Serpong" Language="1033" Version="1.4.0">
+  <Product Id="*" UpgradeCode="23D674F3-A00F-46D6-8045-74E077F9CFE8" Name="Tianlala Flashbox" Manufacturer="Tianlala Serpong" Language="1033" Version="1.4.4">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited"/>
     <MajorUpgrade DowngradeErrorMessage="A newer version of Flashbox is already installed." Schedule="afterInstallInitialize"/>
     <MediaTemplate EmbedCab="yes" CompressionLevel="medium"/>
