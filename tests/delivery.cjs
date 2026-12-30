@@ -135,6 +135,7 @@ async function check(){
     await click('qrDone')
     await click('enter')
     await click('choosePrint')
+    await click('copyConfirm')
     assert(await w.evaluate(()=>layout==='strip'&&document.querySelector('[data-layout=vstrip]').hidden))
     await click('start')
     await click('applyArt')

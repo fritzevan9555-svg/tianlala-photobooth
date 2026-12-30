@@ -35,7 +35,7 @@ async function smoke(){
       assert.equal(loop.readUInt16LE(8),kind==='vstrip'?width*3:width*2/3)
       await tap('qrDone')
     }
-    await tap('enter');await tap('choosePrint')
+    await tap('enter');await tap('choosePrint');await tap('copyConfirm')
     await w.click('[data-layout=single]');await tap('start');await tap('applyArt');await tap('shutter')
     await tap('print');await tap('sendPrint')
     await w.waitForSelector('#printer',{state:'hidden',timeout:60000})

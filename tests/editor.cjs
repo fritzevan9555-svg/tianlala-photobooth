@@ -106,7 +106,7 @@ async function test(){
     console.log('PASS placement, size, angle, dragging, duplicate, undo, categories, design serialization and persistent defaults')
     await p.evaluate(async()=>{
       guest=true;await call('guest',true)
-      $('enter').click();$('choosePrint').click();start();await $('shutter').onclick()
+      $('enter').click();$('choosePrint').click();$('copyConfirm').click();start();await $('shutter').onclick()
     })
     await p.waitForSelector('#review',{timeout:20000})
     await click('#personalize')
