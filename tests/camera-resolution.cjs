@@ -92,11 +92,11 @@ async function run(){
     const zip=await fs.readFile(path.join(cwd,'tests/results/Flashbox/.albums',report.saved+'.zip'))
     assert(zip.length+28<=16*1024*1024)
     const items=unpack(zip)
-    assert.equal(Object.keys(items).length,10)
+    assert.equal(Object.keys(items).length,11)
     const sizes=await app.evaluate(({nativeImage},data)=>data.map(b=>nativeImage.createFromBuffer(Buffer.from(b,'base64')).getSize()),
       Object.entries(items).filter(([k])=>k.startsWith('Photo-')).map(([,b])=>b.toString('base64')))
     assert.deepEqual(sizes,Array(4).fill({width:3840,height:2160}))
-    console.log('PASS native preference, driver fallback, saved override and four 4K JPEGs in a ten-file album',zip.length,'bytes')
+    console.log('PASS native preference, driver fallback, saved override and four 4K JPEGs in an eleven-file album',zip.length,'bytes')
   }finally{await app.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

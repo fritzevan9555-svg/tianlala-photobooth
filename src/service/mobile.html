@@ -26,6 +26,7 @@ body.album header{padding:14px 0;font-size:21px}
 #items.multi button{width:100%}
 #items.multi button.strip{grid-column:span 2;max-width:none;grid-template-columns:auto auto;justify-content:center;gap:9px}
 #items.multi button.strip img{width:16px;object-fit:contain;border-radius:2px}
+#items.multi button[aria-label="Grid GIF"]:nth-child(11){grid-column:1/-1;max-width:none;height:44px}
 #items button{display:grid;place-items:center;margin:0;flex:1;max-width:65px;background:#ead9c5;min-width:0;height:56px;border-radius:10px;padding:2px;border:2px solid transparent;overflow:hidden;color:#4d0712;font-size:12px;font-weight:800}
 #items button[aria-pressed=true]{border-color:#78121b;background:#ffcb62}
 #items button img{width:100%;height:48px;object-fit:cover;box-shadow:none;border-radius:6px;margin:0}
@@ -35,13 +36,13 @@ body.album header{padding:14px 0;font-size:21px}
 .album #help{font-size:13px;margin:10px 0}
 .album #share{border:1px solid #cdad97;padding:12px;background:transparent}
 </style>
-<script defer src="/phone.js"></script>
 </head>
 <body>
 <header><svg class="bee" width="34" height="34" viewBox="518 392 232 226" aria-hidden="true"><circle cx="634" cy="505" r="112" fill="#100e09" stroke="#fff4da" stroke-width="3"/><g fill="#ffcb5d"><path d="M643 464Q626 466 607 474C567 460 583 411 617 428Q631 435 643 464M635 476Q649 474 663 476Q666 491 663 505Q644 494 635 476M605 485L622 479Q635 502 659 517L651 533Q619 514 605 485M594 493Q613 524 643 544L632 554Q600 538 583 507L594 493M576 520Q594 545 616 561C587 569 565 544 576 520M675 496C689 501 715 509 715 531C715 558 678 565 666 535Q675 506 675 496"/></g></svg>TIANLALA<small>PHOTOBOOTH</small></header>
 <main>
-<h1 id="title">Opening your file…</h1>
-<p id="status" role="status">Keep this page open while it loads.</p>
+<h1 id="title">Open your photos</h1>
+<p id="browserHelp">If your photos don’t open, enable JavaScript or open the complete QR link in Chrome or Safari.</p>
+<p id="status" role="status"></p>
 <div id="stage"><img id="pic" alt="Your photo booth image" hidden>
 <video id="clip" playsinline controls loop hidden></video>
 </div>
@@ -54,5 +55,6 @@ body.album header{padding:14px 0;font-size:21px}
 <p id="help" hidden>On iPhone, use Share and choose Save Image or Save Video. If your browser downloads the file, look in Files → Downloads.</p>
 <small id="expiry"></small>
 </main>
+<!--FLASHBOX_VIEWER-->
 </body>
 </html>

@@ -166,17 +166,20 @@ class Downloads {
     }
   }
   async serve(req,res) {
-    const send=(code,type,contents)=>{
+    const send=(code,type,contents,nonce)=>{
+      const script=nonce?"'nonce-"+nonce+"'":"'none'"
       res.writeHead(code,{'Content-Type':type,'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer',
-        'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src blob:; media-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        'Content-Security-Policy':"default-src 'none'; script-src "+script+"; style-src 'unsafe-inline'; connect-src 'self'; img-src blob:; media-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
         'X-Content-Type-Options':'nosniff'})
       res.end(contents)
     }
     if(req.method==='GET'&&req.headers.host===this.host){
-      if(req.url==='/'||req.url==='/phone.js'){
-        const home=req.url==='/'
-        return send(200,home?'text/html; charset=utf-8':'text/javascript; charset=utf-8',await fs.readFile(path.join(__dirname,'service',home?'mobile.html':'phone.js')))
+      if(req.url==='/'){
+        const [page,script]=await Promise.all(['mobile.html','phone.js'].map(file=>fs.readFile(path.join(__dirname,'service',file),'utf8')))
+        const nonce=randomBytes(18).toString('base64')
+        return send(200,'text/html; charset=utf-8',page.replace('<!--FLASHBOX_VIEWER-->',()=>'<script nonce="'+nonce+'">'+script+'</script>'),nonce)
       }
+      if(req.url==='/phone.js')return send(200,'text/javascript; charset=utf-8',await fs.readFile(path.join(__dirname,'service','phone.js')))
       const id=/^\/file\/([\w-]{32})$/.exec(req.url)?.[1]
       const item=this.entries.get(id)
       if(item&&item.expiry>Date.now()&&req.headers['sec-fetch-site']!=='cross-site'){

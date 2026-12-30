@@ -81,7 +81,7 @@ function shotJPEG(image,limit=Infinity,quality=.94){
 // replaces that canvas and its burst together, including during a retry.
 let liveShots=new WeakMap()
 const liveCount=15,frameMs=100,gifWidth=960
-// Includes headroom for up to fourteen ZIP entries and the encrypted envelope.
+// Includes headroom for up to fifteen ZIP entries and the encrypted envelope.
 const albumBudget=16*1024*1024-2048
 let gifSession=new AbortController()
 let preparedLive=null
@@ -98,7 +98,7 @@ function prepareLive(shots){
   job.catch(()=>{if(preparedLive?.job===job)preparedLive=null})
   return job
 }
-function encodeLoop(photos,width=gifWidth,maxBytes=albumBudget,signal=gifSession.signal,strip=false){
+function encodeLoop(photos,width=gifWidth,maxBytes=albumBudget,signal=gifSession.signal,shape='photo'){
   return new Promise((resolve,reject)=>{
     if(signal.aborted||maxBytes<=0)return reject(Error('GIF unavailable.'))
     const worker=new Worker('gif-worker.js')
@@ -114,7 +114,7 @@ function encodeLoop(photos,width=gifWidth,maxBytes=albumBudget,signal=gifSession
     signal.addEventListener('abort',cancel,{once:true})
     worker.onmessage=({data})=>finish(data,data.error)
     worker.onerror=e=>finish(null,e.message||'GIF encoding failed.')
-    try{worker.postMessage({photos,width,maxBytes,strip})}
+    try{worker.postMessage({photos,width,maxBytes,shape})}
     catch(e){finish(null,e.message)}
   })
 }
@@ -225,22 +225,23 @@ function fitAlbumPhotos(album,shots,bytes){
     bytes-=Math.ceil(best.length*.75)
   }
 }
-// Match the three accepted bursts by shutter time. Render the final design
+// Match all accepted bursts by shutter time. Render the final design
 // only at save, so edits made after the background clips started are included.
-async function stripLoop(shots,design,look,date,valid,maxBytes){
+async function layoutLoop(shots,kind,design,look,date,valid,maxBytes){
   const bursts=shots.map(s=>liveShots.get(s)),signal=gifSession.signal
-  const frames=[],sheet=makeCanvas(1,1),width=432
+  const portrait=kind==='vstrip'
+  const frames=[],sheet=makeCanvas(1,1),width=portrait?432:960
   for(let i=0;i<liveCount;i++){
-    const row=await Promise.all(bursts.map(b=>decodeImage(b[i])))
+    const frame=await Promise.all(bursts.map(b=>decodeImage(b[i])))
     if(signal.aborted||!valid())throw Error('Session ended.')
-    compose(sheet,row,'vstrip',design,look,date)
-    frames.push(shotJPEG(sheet,width*3,.95))
+    compose(sheet,frame,kind,design,look,date)
+    frames.push(shotJPEG(sheet,portrait?width*3:width,.95))
   }
-  return encodeLoop(frames,width,maxBytes,signal,true)
+  return encodeLoop(frames,width,maxBytes,signal,portrait?'portrait':'grid')
 }
 async function fitLiveAlbum(live,album,uri,shots,valid){
   const total=live.gifs.reduce((sum,bytes)=>sum+bytes.length,0)
-  const remaining=albumBudget-live.video.length-Math.ceil(uri.length*.75)-(live.strip?.length||0)
+  const remaining=albumBudget-live.video.length-Math.ceil(uri.length*.75)-(live.loop?.length||0)
   const available=()=>remaining-album.stills.reduce((n,s)=>n+Math.ceil(s.length*.75),0)
   // Keep space for both stills and GIFs in 6-shot albums so the photo budget never goes negative.
   const reserve=Math.max(0,Math.min(total,shots.length*2100000,Math.floor(remaining*.72)))

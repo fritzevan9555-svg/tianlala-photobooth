@@ -87,7 +87,8 @@ async function soak(){
         const base=path.join(output,'Flashbox')
         const files=unpack(await fs.readFile(path.join(base,'.albums',result.name+'.zip')))
         assert(files['Booth.jpg'].equals(await fs.readFile(path.join(base,result.name))))
-        assert.equal(Object.keys(files).length,2+2*count)
+        assert.equal(Object.keys(files).length,count===1?4:3+2*count)
+        if(count>1)assert(files['Loop.gif']?.length>1000)
         assert((files['Video.mp4']||files['Video.webm'])?.length>1000)
         for(let j=1;j<=count;j++){
           assert(files['Photo-0'+j+'.jpg']?.length>1000)

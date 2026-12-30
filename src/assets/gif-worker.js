@@ -86,12 +86,15 @@ function encode(frames,width,height){
   return gif.bytes()
 }
 
-self.onmessage=async({data:{photos,width,maxBytes,strip}})=>{
+self.onmessage=async({data:{photos,width,maxBytes,shape}})=>{
   try{
     if(![15,30].includes(photos.length)||!(maxBytes>0))throw Error('Invalid GIF input.')
-    const minWidth=strip?192:320
+    // Keep integer pixel dimensions through every size adjustment.
+    const grid=shape==='grid',portrait=shape==='portrait'
+    const minWidth=grid?288:portrait?192:320
+    const step=grid?24:16
     for(;;){
-      const height=strip?width*3:width*9/16
+      const height=grid?width*2/3:portrait?width*3:width*9/16
       const bytes=encode(await pixelsAt(photos,width,height),width,height)
       if(bytes.length<=maxBytes){
         self.postMessage(bytes,[bytes.buffer])
@@ -99,7 +102,7 @@ self.onmessage=async({data:{photos,width,maxBytes,strip}})=>{
       }
       // Always resize from the original captures, never from a palettized GIF.
       if(width<=minWidth)throw Error('GIF exceeds the album budget.')
-      width=Math.max(minWidth,16*Math.floor(width*Math.sqrt(maxBytes/bytes.length)*.94/16))
+      width=Math.max(minWidth,step*Math.floor(width*Math.sqrt(maxBytes/bytes.length)*.94/step))
     }
   }catch(e){self.postMessage({error:e.message})}
 }

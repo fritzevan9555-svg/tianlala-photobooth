@@ -495,16 +495,27 @@ async function saveCopy() {
       const ready=await prepareLive(selected)
       if(!valid())throw Error('Session ended.')
       const live={...ready,gifs:[...ready.gifs]}
-      if(layout==='vstrip'&&selected.length===3){
-        const limit=Math.floor((albumBudget-live.video.length-Math.ceil(uri.length*.75))*.22)
+      if(selected.length>1){
+        // Leave extra room for the six individual loops on the largest grid.
+        const share=selected.length===6 ? .18 : .22
+        const limit=Math.floor((albumBudget-live.video.length-Math.ceil(uri.length*.75))*share)
         try{
-          live.strip=await stripLoop(selected,edit,filter,sessionDate,valid,limit)
+          live.loop=await layoutLoop(selected,layout,edit,filter,sessionDate,valid,limit)
         }catch(e){
           if(!valid())throw e
-          toast('Strip GIF unavailable. Keeping the other files.')
+          toast((layout==='vstrip'?'Strip':'Grid')+' GIF unavailable. Keeping the other files.')
         }
       }
-      await fitLiveAlbum(live,album,uri,selected,valid)
+      try{
+        await fitLiveAlbum(live,album,uri,selected,valid)
+      }catch(e){
+        if(!valid()||!live.loop)throw e
+        // A combined animation must never cost a guest the individual clips.
+        delete live.loop
+        live.gifs=[...ready.gifs]
+        await fitLiveAlbum(live,album,uri,selected,valid)
+        toast('The combined GIF was too large. Keeping the individual clips.')
+      }
       if(!valid())throw Error('Session ended.')
       album.live=live
     }catch(e){

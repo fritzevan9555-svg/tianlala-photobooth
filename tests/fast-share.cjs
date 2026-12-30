@@ -68,7 +68,7 @@ async function main(){
     const name=await w.evaluate(()=>saved)
     const zip=await fs.readFile(path.join(cwd,'tests/results/Flashbox/.albums',name+'.zip'))
     assert(zip.equals(await fs.readFile(await download.path())))
-    assert.equal(Object.keys(require('../src/album.cjs').unpack(zip)).length,10)
+    assert.equal(Object.keys(require('../src/album.cjs').unpack(zip)).length,11)
     if(!process.env.BASELINE){
       assert(state.waiting&&pending)
       assert.deepEqual(await a.evaluate(()=>global.posts),['/reserve','/upload'])

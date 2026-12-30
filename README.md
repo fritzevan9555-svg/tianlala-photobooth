@@ -10,19 +10,19 @@
 
 <img src="docs/images/formats.png" alt="Tianlala's red velvet photo picker with 6-Grid, 4-Grid and Single" width="100%">
 
-[Operator PIN](#operator-pin-and-fullscreen) &nbsp; · &nbsp; [First event](#your-first-event) &nbsp; · &nbsp; [Guest albums](#one-scan-fourteen-files) &nbsp; · &nbsp; [Design studio](#make-it-yours) &nbsp; · &nbsp; [Booth checklist](#before-opening-the-booth) &nbsp; · &nbsp; [Developers](docs/BUILD.md)
+[Operator PIN](#operator-pin-and-fullscreen) &nbsp; · &nbsp; [First event](#your-first-event) &nbsp; · &nbsp; [Guest albums](#one-scan-for-the-whole-session) &nbsp; · &nbsp; [Design studio](#make-it-yours) &nbsp; · &nbsp; [Booth checklist](#before-opening-the-booth) &nbsp; · &nbsp; [Developers](docs/BUILD.md)
 
 </div>
 
 Flashbox is a Windows and Mac photo booth built for Tianlala Serpong. Guests can choose a 6-photo grid, a 4-photo grid or a single photo, retake any shot, decorate the frame, print a full 4 × 6 sheet and save the whole session to a phone. Capture, editing and printing work offline. The official Windows release connects to the shared Serpong download service automatically, so guests can use mobile data.
 
-> **[Flashbox 1.4.10 for Windows and Mac](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/tag/v1.4.10)**
+> **Flashbox 1.4.11** · [Published releases](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases)
 >
-> **Three moving photos in one strip.** Choose **Digital only → Strip**, then tap **Strip GIF** on your phone. All three moments loop together in the frame you designed, complete with stickers and the final filter.
+> **See every shot move at once.** Choose **4-Grid** or **6-Grid**, then tap **Grid GIF** on your phone. All four or six moments loop together in your finished design. Choose **Digital only → Strip** for the vertical **Strip GIF**.
 >
-> **64 new stickers and a simpler digital review.** Browse 16 sticker collections and tap the gold **Save to phone** button to get a QR album. Close Flashbox and run the [1.4.10 installer](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/download/v1.4.10/Flashbox-Setup.msi) under the same Windows account. Upgrades keep your saved QR mode.
+> **128 stickers and a simpler digital review.** Browse 16 sticker collections and tap the gold **Save to phone** button to get a QR album. When updating, close Flashbox and run the installer under the same Windows account. Upgrades keep your saved QR mode.
 >
-> **24-hour cloud albums.** Guests can scan while the booth prepares their files. The phone page shows when the link expires.
+> **Phone downloads.** The viewer now loads with the page. Guests can see transfer progress and restart a stalled download from the same link. Cloud links expire after 24 hours.
 >
 > **Live GIFs.** Loops export at up to 960 × 540. A shared color palette keeps backgrounds steady. Larger albums can use smaller GIFs to keep all 15 frames in each loop.
 >
@@ -65,7 +65,7 @@ Open Flashbox from Applications, set an operator PIN and grant camera access whe
 
 <img align="right" width="224" src="docs/images/album.png" alt="Phone album with selectable photos, GIFs and video">
 
-A six-photo grid gives guests **fourteen downloads**. Tap any thumbnail to preview a file, or choose **Download all 14 files** to keep the ZIP.
+A six-photo grid gives guests **15 downloads**. Tap **Grid GIF** to see all six photos move at once, or choose **Download all 15 files** to keep the ZIP.
 
 | File | What guests get |
 | --- | --- |
@@ -73,10 +73,11 @@ A six-photo grid gives guests **fourteen downloads**. Tap any thumbnail to previ
 | `Photo-01.jpg` through `Photo-06.jpg` | Each approved photo without the frame |
 | `Live-01.gif` through `Live-06.gif` | A live 1.5-second loop for each shot, up to 960 × 540 |
 | `Video.mp4` | All six live moments in order, in one silent 9-second video |
+| `Loop.gif` | The entire animated grid, including the frame, stickers and filter, at up to 960 × 640 |
 
 **Digital Strip gives you nine files.** Download the framed JPEG, three photos, three individual GIFs, the combined video and **Strip GIF** (`Loop.gif`). The strip plays all three bursts together for 1.5 seconds at up to 432 × 1296. Choose **Download all 9 files** for everything in one ZIP. Older albums keep their original files.
 
-**Every photo layout includes motion in the QR album.** With QR sharing enabled, the camera captures a short burst around each shutter press. A retake replaces that photo and its loop together. Tap **Save to phone**, scan the code and wait for the album before tapping **Finish**. Single gives four files, 4-Grid gives ten and 6-Grid gives fourteen. The video can fall back to WebM.
+**Every photo layout includes motion in the QR album.** With QR sharing enabled, the camera captures a short burst around each shutter press. A retake replaces that photo and its loop together. Tap **Save to phone**, scan the code and wait for the album before tapping **Finish**. Single gives four files, 4-Grid gives eleven and 6-Grid gives fifteen. The video can fall back to WebM.
 
 **Individual photo quality.** Each JPEG keeps its capture dimensions when it fits the 16 MiB QR album. Flashbox tries stronger JPEG compression before reducing photo dimensions. Print layouts and video keep their own output sizes. Photos and GIFs from older sessions retain their original quality.
 

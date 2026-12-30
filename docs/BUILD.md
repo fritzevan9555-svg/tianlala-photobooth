@@ -41,11 +41,11 @@ If an Apple silicon runner is unavailable, the **universal** workflow target bui
 
 ## Run the checks
 
-Build first. Run tests sequentially from the project root. They share output locations. The media test requires `ffprobe` on PATH and a Playwright Chromium headless shell. Set `FLASHBOX_TEST_BROWSER` to its executable path if needed. The GIF quality test uses `ffmpeg` to decode a moving resolution chart and checks that a high-motion grid fits in one QR album.
+Build first. Run tests sequentially from the project root. They share output locations. The media test requires `ffprobe` on PATH and a Playwright Chromium headless shell. Set `FLASHBOX_TEST_BROWSER` to its executable path if needed. The GIF quality test uses `ffmpeg` to decode a moving resolution chart and checks all 15 frames for synchronized motion in the Strip, 4-Grid and 6-Grid layouts. The phone startup test blocks external scripts, tries older browser APIs and restarts a stalled transfer.
 
 ~~~powershell
 $ErrorActionPreference = 'Stop'
-foreach ($suite in 'operator','booth','editor','themes','frame-proof','devices','rollout','pairing','cloud','phone-expiry','fast-share','gif-quality','media','guest','camera-resolution','camera-faults','printer-faults','direct-print','print-recovery','print-orientation','booth-soak') {
+foreach ($suite in 'operator','booth','editor','themes','frame-proof','devices','rollout','pairing','cloud','phone-start','phone-expiry','fast-share','gif-quality','media','guest','camera-resolution','camera-faults','printer-faults','direct-print','print-recovery','print-orientation','booth-soak') {
     node "tests/$suite.cjs"
     if ($LASTEXITCODE) { throw "Failed $suite" }
 }

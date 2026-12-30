@@ -145,7 +145,10 @@ async function main(){
       const archive=await fs.readFile(path.join(target,'Flashbox','.albums',name+'.zip'))
       const all=require('../src/album.cjs').unpack(archive)
       assert(all['Booth.jpg'].equals(data)&&all['Video.mp4'])
-      assert.equal(Object.keys(all).length,kind==='vstrip'?9:2+count*2)
+      const fileCount=count===1?4:3+count*2
+      const label=kind==='vstrip'?'Strip GIF':'Grid GIF'
+      assert.equal(Object.keys(all).length,fileCount)
+      assert(archive.length+28<=16*1024*1024)
       const probe=async(key)=>{
         const filename=path.join(target,kind+'-'+key)
         await fs.writeFile(filename,all[key])
@@ -159,9 +162,9 @@ async function main(){
         assert.equal(gif.nb_frames,'15')
         assert.equal(+gif.duration,1.5)
       }
-      if(kind==='vstrip'){
+      if(count>1){
         const [loop]=await probe('Loop.gif')
-        assert.equal(loop.width*3,loop.height)
+        assert.equal(loop.height,kind==='vstrip'?loop.width*3:loop.width*2/3)
         assert.equal(loop.nb_frames,'15')
         assert.equal(+loop.duration,1.5)
       }
@@ -169,9 +172,9 @@ async function main(){
       assert.equal(clips.length,1)
       assert.equal(clips[0].codec_name,'h264')
       assert(Math.abs(+clips[0].duration-count*1.5)<.5)
-      console.log('GIF count',count,'Video duration',clips[0].duration,'ZIP bytes',archive.length)
+      console.log('Album files',fileCount,'Video duration',clips[0].duration,'ZIP bytes',archive.length)
       await verifyPhone(phone,url,data,ext)
-      if(kind==='vstrip')assert(await phone.getByRole('button',{name:'Strip GIF'}).isVisible())
+      assert.equal(await phone.getByRole('button',{name:label,exact:true}).count(),count===1?0:1)
       const secure=await online({origin,token},archive,'zip',new AbortController().signal)
       const privateUrl=await decode(w,secure.qr)
       const ciphertext=await fetch(origin+'/file/'+new URL(privateUrl).hash.slice(1,33))
@@ -179,15 +182,19 @@ async function main(){
       assert.equal((await ciphertext.arrayBuffer()).byteLength,archive.length+28)
       await verifyPhone(phone,privateUrl,data,ext)
       assert.match(await phone.innerText('#expiry'),/Link expires/)
+      assert.equal(await phone.innerText('#all'),'Download all '+fileCount+' files · ZIP')
       const [download]=await Promise.all([phone.waitForEvent('download'),phone.click('#all')])
       assert(archive.equals(await fs.readFile(await download.path())))
       assert.equal(await phone.locator('#items button').count(),Object.keys(all).length)
       for(const [i,key] of Object.keys(all).entries()){
         await phone.locator('#items button').nth(i).click()
-        if(kind==='vstrip'&&key==='Loop.gif'){
-          assert.equal(await phone.innerText('#position'),'Strip GIF · 9 of 9')
-          await phone.waitForFunction(()=>{const p=document.querySelector('#pic');return p.naturalWidth>0&&p.naturalHeight===3*p.naturalWidth})
-          await phone.screenshot({path:path.join(target,'strip-phone.png'),fullPage:true})
+        if(key==='Loop.gif'){
+          assert.equal(await phone.innerText('#position'),label+' · '+fileCount+' of '+fileCount)
+          await phone.waitForFunction(portrait=>{
+            const p=document.querySelector('#pic')
+            return p.naturalWidth>0&&p.naturalHeight===(portrait?p.naturalWidth*3:p.naturalWidth*2/3)
+          },kind==='vstrip')
+          await phone.screenshot({path:path.join(target,(kind==='vstrip'?'strip':count+'-grid')+'-phone.png'),fullPage:true})
         }else if(key.endsWith('.gif')){
           await phone.waitForFunction(()=>document.querySelector('#pic').naturalWidth>=320)
         }

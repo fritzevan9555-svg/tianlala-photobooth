@@ -1,4 +1,4 @@
-TIANLALA PHOTOBOOTH  /  FLASHBOX 1.4.10
+TIANLALA PHOTOBOOTH  /  FLASHBOX 1.4.11
 Windows x64 and macOS  •  Operator guide
 
 MAC INSTALLATION
@@ -158,11 +158,16 @@ Save to phone
    Local booth Wi-Fi links last 15 minutes. Anyone with a working link can
    select individual files or download the whole ZIP. Keep the code private.
    New albums include the finished layout, unframed pictures, one GIF per
-   photo and one combined video. In Digital only > Strip, tap Strip GIF
-   for a ninth file (Loop.gif). All three panels move together in the final
-   design. Download all 9 files includes this loop. Older albums are unchanged.
+   photo and one combined video. For 4-Grid or 6-Grid, tap Grid GIF on the
+   phone to see all shots move together with the final frame, stickers and
+   filter. The three-photo Strip has the same option called Strip GIF.
+   Download all includes this animation as Loop.gif. A 4-Grid gives 11 files,
+   a 6-Grid gives 15 and a Strip gives 9. Older albums are unchanged.
    On a connected booth, scan as soon as the code appears. Leave the phone
    page open and the album loads automatically when the upload finishes.
+   If the download stops progressing, tap Restart download. If the browser
+   blocks scripts, reopen the complete QR link in Chrome or Safari. Keep
+   the part after the # in the address. It opens the encrypted album.
    Older saves and items saved with sharing off may
    have one file only.
    Each new code is independent. Downloaded copies remain on guests' devices.

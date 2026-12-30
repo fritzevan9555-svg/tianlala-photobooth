@@ -16,6 +16,15 @@ const uploadTimeoutMs=15*60*1000
 function reply(body,status=200,type='text/plain; charset=utf-8') {
   return new Response(body,{status,headers:{...headers,'content-type':type}})
 }
+function viewerPage(){
+  // Ship the viewer with the first response. Mobile content blockers and
+  // unreliable networks can otherwise leave a deferred script pending.
+  const nonce=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))))
+  const html=markup.replace('<!--FLASHBOX_VIEWER-->',()=>'<script nonce="'+nonce+'">'+phoneScript+'</script>')
+  const page=reply(html,200,'text/html; charset=utf-8')
+  page.headers.set('content-security-policy',headers['content-security-policy'].replace("script-src 'self'","script-src 'nonce-"+nonce+"'"))
+  return page
+}
 async function digest(value){
   return new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))
 }
@@ -165,7 +174,7 @@ export default {
   async fetch(request,env) {
     const path=new URL(request.url).pathname
     if(request.method==='GET'){
-      if(path==='/')return reply(markup,200,'text/html; charset=utf-8')
+      if(path==='/')return viewerPage()
       if(path==='/phone.js')return reply(phoneScript,200,'text/javascript; charset=utf-8')
       const match=/^\/file\/([a-zA-Z0-9_-]{32})$/.exec(path)
       if(match){

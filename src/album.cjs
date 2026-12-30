@@ -2,6 +2,7 @@
 // Store-only ZIPs. Phone previews and the download-all button use the very same bytes.
 const {crc32}=require('node:zlib')
 const max=16*1024*1024-28
+const maxFiles=15 // Booth JPEG, six photos, six live shots, video and layout GIF.
 function kind(name){
   if(name==='Booth.jpg'||/^Photo-0[1-6]\.jpg$/.test(name))return 'jpg'
   if(name==='Loop.gif'||/^Live-0[1-6]\.gif$/.test(name))return 'gif'
@@ -21,7 +22,7 @@ function pack(items){
   const keys=Object.keys(items)
   let offset=0,dirLength=0
   const now=new Date()
-  if(keys.length>14||!items['Booth.jpg']||!items['Photo-01.jpg'])throw Error('Invalid photo set.')
+  if(keys.length>maxFiles||!items['Booth.jpg']||!items['Photo-01.jpg'])throw Error('Invalid photo set.')
   for(const key of keys){
     const data=items[key]
     validate(key,data)
@@ -49,7 +50,7 @@ function pack(items){
 function unpack(zip){
   const items=Object.create(null)
   let at=0
-  for(let i=0;i<14&&zip.readUInt32LE(at)===0x04034b50;i++){
+  for(let i=0;i<maxFiles&&zip.readUInt32LE(at)===0x04034b50;i++){
     const size=zip.readUInt32LE(at+18),len=zip.readUInt16LE(at+26),start=at+30+len
     const key=zip.toString('ascii',at+30,start)
     const data=zip.subarray(start,start+size)
@@ -79,18 +80,18 @@ function build(primary,ext,album){
   items['Booth.jpg']=ext==='jpg'?primary:picture(album.booth)
   stills.forEach((s,i)=>{items['Photo-0'+(i+1)+'.jpg']=picture(s)})
   if(ext==='jpg'&&album.live){
-    const {gifs,video,format,strip}=album.live
+    const {gifs,video,format,loop}=album.live
     if(!Array.isArray(gifs)||gifs.length!==stills.length||!['mp4','webm'].includes(format)||
       !(video instanceof Uint8Array)||!gifs.every(g=>g instanceof Uint8Array))throw Error('Invalid live album.')
     gifs.forEach((g,i)=>{items['Live-0'+(i+1)+'.gif']=Buffer.from(g)})
     items['Video.'+format]=Buffer.from(video)
-    if(strip!==undefined){
-      if(stills.length!==3||!(strip instanceof Uint8Array))throw Error('Invalid strip animation.')
-      // This filename is also recognized by older phone viewers.
-      const loop=Buffer.from(strip)
-      validate('Loop.gif',loop)
-      if(!loop.readUInt16LE(6)||loop.readUInt16LE(6)*3!==loop.readUInt16LE(8))throw Error('Invalid strip shape.')
-      items['Loop.gif']=loop
+    if(loop!==undefined){
+      if(![3,4,6].includes(stills.length)||!(loop instanceof Uint8Array))throw Error('Invalid layout animation.')
+      const bytes=Buffer.from(loop)
+      validate('Loop.gif',bytes)
+      const w=bytes.readUInt16LE(6),h=bytes.readUInt16LE(8)
+      if(!w||h!==(stills.length===3?w*3:w*2/3))throw Error('Invalid layout shape.')
+      items['Loop.gif']=bytes
     }
   }
   if(ext!=='jpg')Object.assign(items,clips(ext==='gif'?{gif:primary,video:album.video,format:album.format}:{gif:album.gif,video:primary,format:ext}))
