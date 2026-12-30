@@ -174,6 +174,8 @@ function activateTab(id) {
   all('.panel').forEach(el=>el.hidden=id!==el.id)
   all('[data-tab]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.tab===id)))
   document.querySelector('#options .scroll').scrollTop=0
+  const foot=document.querySelector('#settings .set-foot-note')
+  if(foot)foot.textContent=id==='paymentsTab'?'The payment switch saves right away.':'Tap Save settings to keep your changes.'
 }
 all('[data-tab]').forEach(b=>b.onclick=()=>activateTab(b.dataset.tab))
 function settings() {

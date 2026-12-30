@@ -17,6 +17,10 @@ function updatePriceLabels(){
   const show=paymentsActive()
   if($('printPrice')){$('printPrice').textContent=formatRupiah(p.print)+' / sheet';$('printPrice').hidden=!show}
   if($('digitalPrice')){$('digitalPrice').textContent=formatRupiah(p.digital);$('digitalPrice').hidden=!show}
+  if($('navPayBadge')){
+    $('navPayBadge').textContent=show?'On':'Off'
+    $('navPayBadge').classList.toggle('on',show)
+  }
 }
 
 async function refreshPayInfo(cached=false){
@@ -333,4 +337,15 @@ $('payUnpairBtn').onclick=async()=>{
   try{payState={...payState,...await call('payUnpair')};renderPaySettingsState()}
   catch(err){showError(err)}
   finally{$('payUnpairBtn').disabled=false}
+}
+$('payCopyWebhook').onclick=async()=>{
+  const url=$('payWebhookUrl').textContent.trim()
+  try{
+    await navigator.clipboard.writeText(url)
+    toast('Webhook URL copied')
+  }catch{
+    const range=document.createRange();range.selectNodeContents($('payWebhookUrl'))
+    const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range)
+    toast('Selected URL — press Copy')
+  }
 }

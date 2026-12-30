@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="operator.css">
   <link rel="stylesheet" href="delivery.css">
   <link rel="stylesheet" href="payments.css">
+  <link rel="stylesheet" href="settings-ui.css">
   <script src="ui.js" defer></script>
   <script src="print.js" defer></script>
   <script src="stickers.js" defer></script>
@@ -173,143 +174,270 @@
   </main>
 
   <dialog id="settings" aria-labelledby="settingsTitle">
-    <div class="modal-head"><h2 id="settingsTitle">Booth settings</h2><button class="plain square" data-close data-icon="x" aria-label="Cancel settings"></button></div>
+    <div class="modal-head"><h2 id="settingsTitle">Booth settings</h2><button class="plain square" data-close data-icon="x" aria-label="Close settings"></button></div>
     <form id="options">
-      <div class="scroll">
-        <div class="tabs"><button type="button" data-tab="styleTab">Frames</button><button type="button" data-tab="startTab">Start</button><button type="button" data-tab="cameraTab">Devices</button><button type="button" data-tab="sharingTab">Sharing</button><button type="button" data-tab="paymentsTab">Payments</button><button type="button" data-tab="boothTab">Booth</button></div>
-        <div id="styleTab" class="panel">
-          <div class="style-fields">
-            <div class="row pair"><label>Preset<select id="frame"></select></label><label>Preview<select id="previewLayout"><option value="strip">6-Grid</option><option value="grid">4-Grid</option><option value="single">Single</option><option value="vstrip">Strip (digital only)</option></select></label></div>
-            <button class="secondary" type="button" data-icon="gallery" id="browseThemes">Browse 120 frames</button>
-            <button class="secondary" type="button" data-icon="sticker" id="paperEditor">Templates &amp; stickers</button>
-            <p class="hint" id="paperInfo"></p>
-            <label class="check">Show illustrated frame accents<input type="checkbox" id="frameArt"></label>
-            <label>Event name<input id="eventName" type="text" maxlength="42" placeholder="Add a title to your photos"></label>
-            <div class="row pair"><label>Decoration<select id="decoration"></select></label><label>Lettering<select id="lettering"><option value="Marker">Handwritten</option><option value="Display">Bold</option><option value="Georgia">Serif</option><option value="DM">Modern</option><option value="Consolas">Typewriter</option></select></label></div>
-            <label class="check">Show date<input type="checkbox" id="dateOn"></label>
-            <h3>Frame color</h3><div id="colors" class="colors"></div>
-            <div class="row pair"><label>Text<input type="color" id="ink"></label><label>Decoration<input type="color" id="detailColor"></label></div>
-            <div class="row pair"><label>Border<input type="range" id="border" min="0" max="70"></label><label>Round corners<input type="range" id="curve" min="0" max="110"></label></div>
-            <h3>Logo</h3>
-            <div class="row"><button type="button" class="secondary" data-icon="upload" id="upload">Add logo</button><button type="button" id="reuseLogo" class="secondary">Use welcome logo</button><button type="button" id="removeLogo" class="plain" hidden>Remove</button></div>
-            <input type="file" hidden id="logoFile" accept="image/png,image/jpeg,image/webp">
-            <p class="hint">PNG, JPG or WebP, up to 10 MB.</p>
-            <h3>Custom frame</h3>
-            <div class="row"><button type="button" class="secondary" id="overlayBtn">Add PNG overlay</button><button type="button" class="plain" id="clearOverlay">Remove</button></div>
-            <p class="hint" id="overlayHint"></p>
-            <input type="file" id="overlayFile" hidden accept="image/png">
-          </div>
-          <div class="frame-proof"><canvas id="samplePreview" aria-label="Sample photo preview"></canvas></div>
-        </div>
-        <div id="startTab" class="panel" hidden>
-          <label>Booth theme<select id="skin"><option value="match">Match the welcome screen</option><option value="velvet">Tianlala velvet</option><option value="noir">Charcoal &amp; gold</option><option value="studio">Studio light</option></select></label>
-          <div class="row pair"><label>Booth name<input type="text" id="brand" maxlength="26"></label><label>Start button<input type="text" id="cta" maxlength="24"></label></div>
-          <div class="row pair"><label>Headline<input type="text" id="greeting" maxlength="28"></label><label>Second line<input type="text" id="highlight" maxlength="28"></label></div>
-          <div class="row pair"><label>Background<input type="color" id="paperColor"></label><label>Text<input type="color" id="textColor"></label><label>Accent<input type="color" id="accent"></label></div>
-          <div class="row pair"><label>Art style<select id="artMode"><option value="velvet">Tianlala · velvet</option><option value="classic">Photo strips</option><option value="plain">Text only</option><option value="poster">Tap anywhere poster</option></select></label><label>Format<select id="fixed"><option value="">Guest chooses</option><option value="strip">6-Grid</option><option value="grid">4-Grid</option><option value="single">Single</option><option value="vstrip">Strip (digital only)</option></select></label></div>
-          <div class="row pair" id="velvetFields"><label>Button color<input type="color" id="startColor"></label><label>Logo size<input type="range" min="25" max="85" id="markSize"></label></div>
-          <div class="row" id="logoFields"><button type="button" id="startMarkBtn" class="secondary" data-icon="upload">Welcome logo</button><button type="button" class="plain" id="clearMark">Remove</button><input hidden type="file" id="startMarkFile" accept="image/png,image/jpeg,image/webp"></div>
-          <div class="row"><button type="button" id="bgBtn" class="secondary" data-icon="upload">Background image</button><button type="button" class="plain" id="clearBg">Remove</button><input hidden type="file" id="bgFile" accept="image/png,image/jpeg,image/webp"></div>
-          <label>Image fit<select id="bgFit"><option value="cover">Fill screen</option><option value="contain">Show full image</option><option value="100% 100%">Stretch</option></select></label>
-          <p class="hint">For a full-screen welcome, upload a poster and choose Tap anywhere. Set a layout to go straight to the camera. Press Ctrl + , to edit a poster.</p>
-          <div class="row"><button type="button" class="secondary" id="previewHome">Preview screen</button><button type="button" class="secondary" id="previewFormats">Preview formats</button><button type="button" class="plain" id="resetHome">Reset screen</button></div>
-        </div>
-        <div id="cameraTab" class="panel" hidden>
-          <div class="row pair">
-            <label>Camera<select id="devices"></select></label>
-            <label>Camera resolution<select id="cameraHeight"><option value="0">Highest available · Auto</option><option value="2160">2160p · 4K</option><option value="1440">1440p · QHD</option><option value="1080">1080p · Full HD</option><option value="720">720p · HD</option><option value="480">480p</option></select></label>
-          </div>
-          <p class="hint" id="cameraHardware" role="status"></p>
-          <p class="hint">Auto uses the highest native mode the camera offers, including 4K. Test the camera to see the actual resolution and frame rate.</p>
-          <div class="row"><button type="button" class="secondary" id="testCamera">Test camera</button><button type="button" class="plain" id="cameraSettings">Windows cameras</button></div>
-          <video id="testFeed" muted playsinline hidden></video><p id="deviceMsg" role="status" class="hint"></p>
-          <label>Printer<select id="pickPrinter"></select></label>
-          <div id="printHold" hidden>
-            <p class="hint problem" id="holdReason" role="alert"></p>
-            <button type="button" class="secondary" id="resolvePrint">Review interrupted print</button>
-          </div>
-          <div id="printCheck" role="status">
-          <strong id="paperSize"></strong>
-          <p class="hint" id="printerHealth" role="status"></p>
-          </div>
-          <div class="row"><button type="button" class="secondary" id="testPrint">Test print</button><button type="button" class="plain" id="printerSettings">Add a printer</button><button type="button" class="plain" id="rescan">Refresh</button></div>
-          <details id="driverGuide"><summary>Find a driver or setup guide</summary>
-          <p class="hint">Model references only. Check Windows driver availability and test each device before an event.</p>
-          <div class="row pair">
-            <label>Device type<select id="modelRoute"><option value="">All types</option></select></label>
-            <label>Brand<select id="modelBrand"><option value="">All brands</option></select></label>
-          </div>
-          <label>Look up a device<input type="search" id="modelSearch" autocomplete="off" placeholder="Try S600L, CP1000, L8050 or DS620A"></label>
-          <div class="row" id="modelPages"><span id="modelCount" role="status" class="hint"></span><button type="button" id="modelPrev" class="plain">Previous</button><button type="button" id="modelNext" class="plain">Next</button></div>
-          <label>Setup guide<select id="foundModels"></select></label>
-          <div><strong id="modelSource"></strong><p class="hint" id="setupGuide"></p></div><button class="secondary" type="button" id="modelSite">Open support or reference</button>
-          <div class="row"><button type="button" class="plain" id="canonDriver">Canon CP1000 driver</button><button type="button" class="plain" id="updates">Windows Update</button></div></details>
-          <label>Countdown<select id="delay"><option value="1">1 second</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
-          <label class="check">Mirror preview and saved photos<input type="checkbox" id="flip"></label>
-          <label class="check">Countdown sounds<input type="checkbox" id="sounds"></label>
-          <label class="check">Try with sample photos<input type="checkbox" id="sampleMode"></label>
-          <p class="hint">Sample mode keeps the webcam off. You can still try the timer, frames and printing.</p>
-        </div>
-        <div id="sharingTab" class="panel" hidden>
-          <h3>Phone downloads</h3>
-          <label>QR codes<select id="shareMode"><option value="online">Mobile data only</option><option value="auto">Automatic · mobile data when paired, otherwise Wi-Fi</option><option value="local">Booth Wi-Fi only</option><option value="off">Off</option></select></label>
-          <p class="hint">Cloud albums expire 24 hours after upload. Booth Wi-Fi links last 15 minutes. The local Gallery keeps its copies. Anyone with the code can save the layout, individual photos, live GIFs and video. Tell guests that short clips are captured around the shutter.</p>
-          <div class="row"><button type="button" class="secondary" id="testQR" data-icon="qr">Test QR</button><p class="hint" id="testQRHint" role="status">Send a sample image without using the camera.</p></div>
-          <div class="connection">
-            <h3>Mobile data</h3>
-            <p class="hint" id="pairState" role="status"></p>
-            <div class="row"><button type="button" id="enableMobile" class="secondary" hidden>Enable automatic setup</button><button type="button" id="unpairBooth" class="plain" hidden>Disconnect</button></div>
-            <details><summary>Advanced connection</summary><button type="button" id="pairBooth" class="secondary" data-icon="upload">Load .boothlink</button></details>
-          </div>
-          <h3>Booth Wi-Fi</h3>
-          <div class="row pair"><label>Network adapter<select id="adapter"></select></label><label>Wi-Fi name for guests<input id="ssid" maxlength="32" placeholder="Optional"></label></div>
-          <p class="hint">Use a trusted network that lets phones reach this booth. Local transfers use HTTP.</p>
-        </div>
-        <div id="paymentsTab" class="panel" hidden>
-          <div class="pay-card">
-            <label class="check">Require QRIS payment before camera<input type="checkbox" id="payEnabled"></label>
-            <div class="pay-status-row">
-              <span id="payEnvBadge" class="pay-pill off">Not configured</span>
-              <span id="payPriceSummary">Digital only: Rp5.000 · Print + QR: Rp25.000 / sheet</span>
+      <div class="set-shell">
+        <nav class="set-nav" aria-label="Settings sections">
+          <p class="set-group">Look &amp; feel</p>
+          <button type="button" data-tab="styleTab" aria-pressed="true"><span class="set-ico" data-icon="gallery"></span><span class="set-label"><strong>Frames</strong><small>Border, title &amp; logo</small></span></button>
+          <button type="button" data-tab="startTab" aria-pressed="false"><span class="set-ico" data-icon="layout"></span><span class="set-label"><strong>Start screen</strong><small>Welcome text &amp; look</small></span></button>
+          <p class="set-group">Equipment &amp; guests</p>
+          <button type="button" data-tab="cameraTab" aria-pressed="false"><span class="set-ico" data-icon="camera"></span><span class="set-label"><strong>Camera &amp; printer</strong><small>Hardware &amp; tests</small></span></button>
+          <button type="button" data-tab="sharingTab" aria-pressed="false"><span class="set-ico" data-icon="qr"></span><span class="set-label"><strong>Phone QR</strong><small>Guest downloads</small></span></button>
+          <button type="button" data-tab="paymentsTab" aria-pressed="false"><span class="set-ico" data-icon="wallet"></span><span class="set-label"><strong>Payments</strong><small>QRIS &amp; sales</small></span><span id="navPayBadge">Off</span></button>
+          <p class="set-group">Booth</p>
+          <button type="button" data-tab="boothTab" aria-pressed="false"><span class="set-ico" data-icon="settings"></span><span class="set-label"><strong>General</strong><small>Mode, PIN &amp; backup</small></span></button>
+        </nav>
+        <div class="set-content scroll">
+          <div id="styleTab" class="panel">
+            <div class="set-head">
+              <h3>Photo frames &amp; design</h3>
+              <p>Pick how finished photos look when guests save or print them.</p>
             </div>
-            <p class="hint" id="payConnState" role="status"></p>
-            <div class="row"><button type="button" id="payTestBtn" class="secondary">Test connection</button></div>
+            <div class="style-fields">
+              <div class="set-card">
+                <p class="set-card-title">Quick design</p>
+                <div class="row pair"><label>Preset frame<select id="frame"></select></label><label>Preview layout<select id="previewLayout"><option value="strip">6-Grid</option><option value="grid">4-Grid</option><option value="single">Single</option><option value="vstrip">Strip (digital only)</option></select></label></div>
+                <div class="set-action-grid">
+                  <button class="secondary" type="button" data-icon="gallery" id="browseThemes">Browse 120 frames</button>
+                  <button class="secondary" type="button" data-icon="sticker" id="paperEditor">Templates &amp; stickers</button>
+                </div>
+                <p class="hint" id="paperInfo"></p>
+                <label class="set-toggle"><span class="set-toggle-copy"><strong>Show frame artwork</strong><small>Display the illustrated decorations around photos.</small></span><input type="checkbox" id="frameArt"></label>
+              </div>
+              <div class="set-card">
+                <p class="set-card-title">Title &amp; lettering</p>
+                <label>Event or store name<input id="eventName" type="text" maxlength="42" placeholder="e.g. Tianlala Serpong"></label>
+                <div class="row pair"><label>Decoration<select id="decoration"></select></label><label>Font style<select id="lettering"><option value="Marker">Handwritten</option><option value="Display">Bold</option><option value="Georgia">Serif</option><option value="DM">Modern</option><option value="Consolas">Typewriter</option></select></label></div>
+                <label class="set-toggle"><span class="set-toggle-copy"><strong>Show today’s date</strong><small>Prints the date under the photos.</small></span><input type="checkbox" id="dateOn"></label>
+              </div>
+              <details class="set-more">
+                <summary>More colors, borders &amp; logos</summary>
+                <div class="set-more-body">
+                  <p class="set-sublabel">Colors &amp; spacing</p>
+                  <div id="colors" class="colors"></div>
+                  <div class="row pair"><label>Text color<input type="color" id="ink"></label><label>Accent color<input type="color" id="detailColor"></label></div>
+                  <div class="row pair"><label>Border thickness<input type="range" id="border" min="0" max="70"></label><label>Corner roundness<input type="range" id="curve" min="0" max="110"></label></div>
+                  <div class="set-divider"></div>
+                  <p class="set-sublabel">Brand logo</p>
+                  <div class="row"><button type="button" class="secondary" data-icon="upload" id="upload">Add logo</button><button type="button" id="reuseLogo" class="secondary">Use welcome logo</button><button type="button" id="removeLogo" class="plain" hidden>Remove</button></div>
+                  <input type="file" hidden id="logoFile" accept="image/png,image/jpeg,image/webp">
+                  <p class="hint">PNG, JPG or WebP, up to 10 MB.</p>
+                  <div class="set-divider"></div>
+                  <p class="set-sublabel">Custom PNG frame overlay</p>
+                  <div class="row"><button type="button" class="secondary" id="overlayBtn">Add PNG overlay</button><button type="button" class="plain" id="clearOverlay">Remove</button></div>
+                  <p class="hint" id="overlayHint"></p>
+                  <input type="file" id="overlayFile" hidden accept="image/png">
+                </div>
+              </details>
+            </div>
+            <div class="frame-proof">
+              <canvas id="samplePreview" aria-label="Sample photo preview"></canvas>
+              <span class="preview-caption">Live preview with sample photos</span>
+            </div>
           </div>
-          <h3>Production webhook URL</h3>
-          <div class="pay-webhook">https://tianlala-serpong-booth.tianlala-serpong.workers.dev/webhooks/fluxpay</div>
-          <p class="hint">Set <code>FLUXPAY_ENV</code> (<code>sandbox</code> or <code>live</code>), <code>FLUXPAY_SLUG</code>, and <code>FLUXPAY_API_KEY</code> as Cloudflare Worker secrets. Leave FluxPay’s IP allowlist blank (Cloudflare Workers use dynamic IPs).</p>
-          <details>
-            <summary>Advanced: dedicated payment connection file</summary>
-            <p class="hint">Only needed if you set an optional <code>PAYMENT_HASH</code> secret on the Worker to restrict payments to one booth.</p>
-            <div class="row"><button type="button" id="payPairBtn" class="secondary" data-icon="upload">Load .boothpay</button><button type="button" id="payUnpairBtn" class="plain" hidden>Remove override</button></div>
-          </details>
-          <h3>Recent payments</h3>
-          <p class="hint" id="payRecentNote"></p>
-          <div id="payRecentList" class="pay-recent"></div>
-        </div>
-        <div id="boothTab" class="panel" hidden>
-          <div class="delivery-setting">
-            <label class="check">Digital only<input type="checkbox" id="digitalOnly" aria-describedby="deliveryHint"></label>
-            <p class="hint" id="deliveryHint">Mark Print + QR as “Coming soon” and offer QR downloads only. Turn this off when the printer is ready.</p>
+
+          <div id="startTab" class="panel" hidden>
+            <div class="set-head">
+              <h3>Welcome screen</h3>
+              <p>Customize the screen guests see before they tap to begin.</p>
+            </div>
+            <div class="set-card">
+              <p class="set-card-title">Look &amp; wording</p>
+              <div class="row pair">
+                <label>Theme<select id="skin"><option value="match">Match welcome screen</option><option value="velvet">Tianlala velvet</option><option value="noir">Charcoal &amp; gold</option><option value="studio">Studio light</option></select></label>
+                <label>Welcome style<select id="artMode"><option value="velvet">Tianlala · velvet</option><option value="classic">Photo strips</option><option value="plain">Text only</option><option value="poster">Full-screen poster</option></select></label>
+              </div>
+              <label>Photo layout choice<select id="fixed"><option value="">Let guests choose</option><option value="strip">Always 6-Grid</option><option value="grid">Always 4-Grid</option><option value="single">Always Single</option><option value="vstrip">Always Strip (digital only)</option></select></label>
+              <div class="row pair"><label>Booth name<input type="text" id="brand" maxlength="26"></label><label>Start button text<input type="text" id="cta" maxlength="24"></label></div>
+              <div class="row pair"><label>Headline<input type="text" id="greeting" maxlength="28"></label><label>Second line<input type="text" id="highlight" maxlength="28"></label></div>
+            </div>
+            <div class="set-card">
+              <p class="set-card-title">Preview your welcome screen</p>
+              <div class="row"><button type="button" class="secondary" id="previewHome">Preview start screen</button><button type="button" class="secondary" id="previewFormats">Preview layout picker</button><button type="button" class="plain" id="resetHome">Reset to default</button></div>
+            </div>
+            <details class="set-more">
+              <summary>Custom colors &amp; background images</summary>
+              <div class="set-more-body">
+                <div class="row pair"><label>Background<input type="color" id="paperColor"></label><label>Text<input type="color" id="textColor"></label><label>Accent<input type="color" id="accent"></label></div>
+                <div class="row pair" id="velvetFields"><label>Button color<input type="color" id="startColor"></label><label>Logo size<input type="range" min="25" max="85" id="markSize"></label></div>
+                <div class="row" id="logoFields"><button type="button" id="startMarkBtn" class="secondary" data-icon="upload">Upload welcome logo</button><button type="button" id="clearMark" class="plain">Remove</button><input hidden type="file" id="startMarkFile" accept="image/png,image/jpeg,image/webp"></div>
+                <div class="row"><button type="button" id="bgBtn" class="secondary" data-icon="upload">Upload background</button><button type="button" id="clearBg" class="plain">Remove</button><input hidden type="file" id="bgFile" accept="image/png,image/jpeg,image/webp"></div>
+                <label>Image fit<select id="bgFit"><option value="cover">Fill screen</option><option value="contain">Show full image</option><option value="100% 100%">Stretch</option></select></label>
+                <p class="hint">Tip: Upload a poster and choose Full-screen poster above for a tap-anywhere welcome. Press Ctrl + , anytime to return here.</p>
+              </div>
+            </details>
           </div>
-          <h3>Photos folder</h3><p class="hint" id="folderPath"></p>
-          <label class="check">Locked fullscreen for guests<input type="checkbox" id="guest"></label>
-          <p class="hint">Keeps the screen awake and opens full screen on launch. Tap the lock or press <b>Ctrl + Shift + G</b> on the welcome screen and enter your PIN to leave. System shortcuts can still switch apps.</p>
-          <button type="button" id="changePin" class="secondary" data-icon="lock">Change operator PIN</button>
-          <label>Reset inactive guest sessions after<select id="idleSeconds"><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option></select></label>
-          <p class="hint">Guests see a warning before the screen resets. Unsaved photos are discarded.</p>
-          <label class="check">Guests can edit frames, templates and stickers<input type="checkbox" id="allowEdit"></label>
-          <h3>Copy your design to another booth</h3>
-          <div class="row"><button class="secondary" type="button" id="designSave" data-icon="save">Export design</button><button class="secondary" type="button" id="designOpen" data-icon="upload">Import design</button></div>
-          <input type="file" id="designFile" accept=".flashbox" hidden>
-          <p class="hint">Includes the welcome screen, frames, artwork and timer. Each booth keeps its own device choices, guest mode and gallery.</p>
-          <div class="row"><button type="button" class="secondary" id="logs">Show error log</button><span class="hint" id="diskSpace"></span></div>
-          <div class="row"><button type="button" class="secondary" id="install">Install on this PC</button><button type="button" class="plain" id="licenses">Font licenses</button></div>
-          <p id="installInfo" class="hint">Copies Flashbox to your user account and adds a desktop shortcut.</p>
-          <label class="check" id="loginRow" hidden>Launch Flashbox when I sign in<input type="checkbox" id="onLogin"></label>
+
+          <div id="cameraTab" class="panel" hidden>
+            <div class="set-head">
+              <h3>Camera &amp; printer</h3>
+              <p>Choose your connected devices and run a quick test before opening the booth.</p>
+            </div>
+            <div class="set-card">
+              <p class="set-card-title">Camera</p>
+              <div class="row pair">
+                <label>Which camera?<select id="devices"></select></label>
+                <label>Video quality<select id="cameraHeight"><option value="0">Highest available (Auto)</option><option value="2160">4K (2160p)</option><option value="1440">QHD (1440p)</option><option value="1080">Full HD (1080p)</option><option value="720">HD (720p)</option><option value="480">Standard (480p)</option></select></label>
+              </div>
+              <p class="hint" id="cameraHardware" role="status"></p>
+              <video id="testFeed" muted playsinline hidden></video>
+              <p id="deviceMsg" role="status" class="hint"></p>
+              <div class="row"><button type="button" class="secondary" id="testCamera">Test camera</button><button type="button" class="plain" id="cameraSettings">System camera settings</button></div>
+            </div>
+            <div class="set-card warn" id="printHold" hidden>
+              <p class="set-card-title">Needs attention</p>
+              <p class="hint problem" id="holdReason" role="alert"></p>
+              <div class="row"><button type="button" class="secondary" id="resolvePrint">Review interrupted print</button></div>
+            </div>
+            <div class="set-card">
+              <p class="set-card-title">Printer</p>
+              <label>Which printer?<select id="pickPrinter"></select></label>
+              <div id="printCheck" role="status">
+                <strong id="paperSize"></strong>
+                <p class="hint" id="printerHealth" role="status"></p>
+              </div>
+              <div class="row"><button type="button" class="secondary" id="testPrint">Test print</button><button type="button" class="plain" id="printerSettings">Add a printer</button><button type="button" class="plain" id="rescan">Refresh list</button></div>
+            </div>
+            <div class="set-card">
+              <p class="set-card-title">Photo timer &amp; feel</p>
+              <label>Countdown before each shot<select id="delay"><option value="1">1 second</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
+              <div class="set-divider"></div>
+              <label class="set-toggle"><span class="set-toggle-copy"><strong>Mirror camera view</strong><small>Shows guests a reflection, like a selfie camera.</small></span><input type="checkbox" id="flip"></label>
+              <div class="set-divider"></div>
+              <label class="set-toggle"><span class="set-toggle-copy"><strong>Countdown sounds</strong><small>Plays a short beep during the timer.</small></span><input type="checkbox" id="sounds"></label>
+              <div class="set-divider"></div>
+              <label class="set-toggle"><span class="set-toggle-copy"><strong>Practice with sample photos</strong><small>Keeps the webcam off so you can test frames and printing.</small></span><input type="checkbox" id="sampleMode"></label>
+            </div>
+            <details class="set-more" id="driverGuide">
+              <summary>Find a driver or setup guide</summary>
+              <div class="set-more-body">
+                <p class="hint">Reference notes only — install manufacturer drivers separately and always run a test print first.</p>
+                <div class="row pair">
+                  <label>Device type<select id="modelRoute"><option value="">All types</option></select></label>
+                  <label>Brand<select id="modelBrand"><option value="">All brands</option></select></label>
+                </div>
+                <label>Search model name<input type="search" id="modelSearch" autocomplete="off" placeholder="Try CP1000, L8050 or DS620A"></label>
+                <div class="row" id="modelPages"><span id="modelCount" role="status" class="hint"></span><button type="button" id="modelPrev" class="plain">Previous</button><button type="button" id="modelNext" class="plain">Next</button></div>
+                <label>Setup guide<select id="foundModels"></select></label>
+                <div><strong id="modelSource"></strong><p class="hint" id="setupGuide"></p></div>
+                <div class="row"><button class="secondary" type="button" id="modelSite">Open support page</button><button type="button" class="plain" id="canonDriver">Canon CP1000 driver</button><button type="button" class="plain" id="updates">Windows Update</button></div>
+              </div>
+            </details>
+          </div>
+
+          <div id="sharingTab" class="panel" hidden>
+            <div class="set-head">
+              <h3>Phone QR downloads</h3>
+              <p>Choose how guests scan and save their photos, GIFs, and video.</p>
+            </div>
+            <div class="set-card">
+              <p class="set-card-title">How guests get their files</p>
+              <label>QR download method<select id="shareMode"><option value="online">Mobile data (recommended)</option><option value="auto">Automatic · mobile data or Wi-Fi</option><option value="local">Booth Wi-Fi only</option><option value="off">Off · no phone downloads</option></select></label>
+              <p class="hint">Mobile-data links last 24 hours. Booth Wi-Fi links last 15 minutes. Originals stay saved in Gallery.</p>
+              <div class="row"><button type="button" class="secondary" id="testQR" data-icon="qr">Test QR</button><p class="hint" id="testQRHint" role="status">Send a sample image without using the camera.</p></div>
+            </div>
+            <div class="set-card">
+              <p class="set-card-title">Mobile data connection</p>
+              <p class="hint" id="pairState" role="status"></p>
+              <div class="row"><button type="button" id="enableMobile" class="secondary" hidden>Enable automatic setup</button><button type="button" id="unpairBooth" class="plain" hidden>Disconnect</button></div>
+            </div>
+            <div class="set-card">
+              <p class="set-card-title">Booth Wi-Fi fallback</p>
+              <div class="row pair"><label>Network connection<select id="adapter"></select></label><label>Wi-Fi name shown to guests<input id="ssid" maxlength="32" placeholder="Optional"></label></div>
+              <p class="hint">Only used when Booth Wi-Fi mode is active. Use a trusted café or booth network.</p>
+            </div>
+            <details class="set-more">
+              <summary>Advanced: custom connection file</summary>
+              <div class="set-more-body">
+                <p class="hint">Normally not needed — mobile-data sharing connects automatically.</p>
+                <div class="row"><button type="button" id="pairBooth" class="secondary" data-icon="upload">Load .boothlink file</button></div>
+              </div>
+            </details>
+          </div>
+
+          <div id="paymentsTab" class="panel" hidden>
+            <div class="set-head">
+              <h3>QRIS payments</h3>
+              <p>Charge guests automatically before photos start, and view recent sales.</p>
+            </div>
+            <div class="set-card hero">
+              <label class="set-toggle"><span class="set-toggle-copy"><strong>Ask guests to pay with QRIS</strong><small>Shows the price and QRIS payment code before opening the camera.</small></span><input type="checkbox" id="payEnabled"></label>
+              <div class="set-divider"></div>
+              <div class="pay-status-row">
+                <span id="payEnvBadge" class="pay-pill off">Not configured</span>
+                <span id="payPriceSummary">Digital only: Rp5.000 · Print + QR: Rp25.000 / sheet</span>
+              </div>
+              <p class="hint" id="payConnState" role="status"></p>
+              <div class="row"><button type="button" id="payTestBtn" class="secondary">Test connection</button></div>
+            </div>
+            <div class="set-card">
+              <p class="set-card-title">Recent payments</p>
+              <p class="hint" id="payRecentNote"></p>
+              <div id="payRecentList" class="pay-recent"></div>
+            </div>
+            <details class="set-more">
+              <summary>Technical setup (for owners &amp; developers)</summary>
+              <div class="set-more-body">
+                <p class="set-sublabel">FluxPay Production Webhook URL</p>
+                <div class="webhook-row">
+                  <div class="pay-webhook" id="payWebhookUrl">https://tianlala-serpong-booth.tianlala-serpong.workers.dev/webhooks/fluxpay</div>
+                  <button type="button" class="secondary" id="payCopyWebhook">Copy</button>
+                </div>
+                <p class="hint">In Cloudflare Worker secrets, set <code>FLUXPAY_ENV</code> (<code>sandbox</code> or <code>live</code>), <code>FLUXPAY_SLUG</code>, and <code>FLUXPAY_API_KEY</code>. Keep FluxPay’s IP allowlist set to all IPs.</p>
+                <div class="set-divider"></div>
+                <p class="set-sublabel">Dedicated payment connection override</p>
+                <p class="hint">Only needed if you add an optional <code>PAYMENT_HASH</code> lock on the Worker.</p>
+                <div class="row"><button type="button" id="payPairBtn" class="secondary" data-icon="upload">Load .boothpay</button><button type="button" id="payUnpairBtn" class="plain" hidden>Remove override</button></div>
+              </div>
+            </details>
+          </div>
+
+          <div id="boothTab" class="panel" hidden>
+            <div class="set-head">
+              <h3>General booth controls</h3>
+              <p>Pause printing, lock the screen for guests, or copy your design to another PC.</p>
+            </div>
+            <div class="set-card">
+              <p class="set-card-title">Daily mode</p>
+              <label class="set-toggle"><span class="set-toggle-copy"><strong>Digital only (pause printing)</strong><small>Marks Print + QR as “Coming soon” when out of paper or servicing the printer.</small></span><input type="checkbox" id="digitalOnly" aria-describedby="deliveryHint"></label>
+              <span id="deliveryHint" hidden>Marks Print + QR as “Coming soon” and offers QR downloads only.</span>
+              <div class="set-divider"></div>
+              <label class="set-toggle"><span class="set-toggle-copy"><strong>Let guests pick frames &amp; stickers</strong><small>Turn off to keep one fixed design for every guest.</small></span><input type="checkbox" id="allowEdit"></label>
+            </div>
+            <div class="set-card">
+              <p class="set-card-title">Safety &amp; idle reset</p>
+              <label class="set-toggle"><span class="set-toggle-copy"><strong>Lock fullscreen for guests</strong><small>Keeps the screen awake. Tap the lock icon or press Ctrl + Shift + G to unlock with your PIN.</small></span><input type="checkbox" id="guest"></label>
+              <div class="set-divider"></div>
+              <label>Reset idle screen after<select id="idleSeconds"><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option></select></label>
+              <p class="hint">Gives guests a 15-second warning before returning to the welcome screen.</p>
+              <div class="row"><button type="button" id="changePin" class="secondary" data-icon="lock">Change operator PIN</button></div>
+              <label class="set-toggle" id="loginRow" hidden><span class="set-toggle-copy"><strong>Open Flashbox when I sign in</strong><small>Launches the booth automatically after a restart.</small></span><input type="checkbox" id="onLogin"></label>
+            </div>
+            <div class="set-card">
+              <p class="set-card-title">Copy design to another booth</p>
+              <div class="set-action-grid">
+                <button class="secondary" type="button" id="designSave" data-icon="save">Export design</button>
+                <button class="secondary" type="button" id="designOpen" data-icon="upload">Import design</button>
+              </div>
+              <input type="file" id="designFile" accept=".flashbox" hidden>
+              <p class="hint">Copies welcome screen, frames, stickers, and timer — each PC keeps its own camera, printer, PIN, and gallery.</p>
+            </div>
+            <details class="set-more">
+              <summary>Storage, logs &amp; app setup</summary>
+              <div class="set-more-body">
+                <p class="set-sublabel">Photos folder</p>
+                <p class="hint" id="folderPath"></p>
+                <div class="row"><button type="button" class="secondary" id="logs">Show error log</button><span class="hint" id="diskSpace"></span></div>
+                <div class="set-divider"></div>
+                <div class="row"><button type="button" class="secondary" id="install">Install on this PC</button><button type="button" class="plain" id="licenses">Font licenses</button></div>
+                <p id="installInfo" class="hint">Copies Flashbox to your user account and adds a desktop shortcut.</p>
+              </div>
+            </details>
+          </div>
         </div>
       </div>
-      <div class="modal-foot"><button class="plain" type="button" data-close>Cancel</button><button type="submit" id="saveSettings" class="primary">Save settings</button></div>
+      <div class="modal-foot"><span class="set-foot-note">Tap Save settings to keep your changes.</span><button class="plain" type="button" data-close>Cancel</button><button type="submit" id="saveSettings" class="primary">Save settings</button></div>
     </form>
   </dialog>
 
