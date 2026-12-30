@@ -37,7 +37,7 @@ async function check(){
     })
     await resize(1366,768)
     await screenshot('velvet-welcome')
-    await w.evaluate(()=>$('enter').click())
+    await w.evaluate(()=>{$('enter').click();$('choosePrint').click()})
     for(const [x,y] of [[1366,768],[1280,720],[940,620],[768,1024],[1080,1920],[1920,1080],[1024,768],[680,520]]){
       await resize(x,y)
       const metrics=await w.evaluate(()=>{
@@ -56,7 +56,7 @@ async function check(){
     await w.evaluate(()=>{config.skin='noir';paintHome(config,true);choose('grid')})
     await screenshot('noir')
     await w.evaluate(async()=>{
-      config.skin='match';config.sampleMode=true;goHome();$('enter').click();choose('strip')
+      config.skin='match';config.sampleMode=true;goHome();$('enter').click();$('choosePrint').click();choose('strip')
       draft=copyConfig(config);$('previewLayout').value='strip'
       await $('reuseLogo').onclick()
       if(draft.logo.width!==968)throw Error('Missing brand logo')
@@ -77,7 +77,7 @@ async function check(){
     await screenshot('velvet-settings')
     await w.evaluate(()=>{activateTab('startTab');$('previewFormats').click()})
     await w.waitForFunction(()=>previewing&&!document.querySelector('.welcome').hidden)
-    await w.evaluate(()=>{$('endPreview').click();$('settings').close();config.skin='studio';goHome();$('enter').click()})
+    await w.evaluate(()=>{$('endPreview').click();$('settings').close();config.skin='studio';goHome();$('enter').click();$('chooseDigital').click()})
     await screenshot('light')
     assert.deepEqual(errors,[])
     console.log('PASS themes, preview modes, older design import and viewport checks')

@@ -1,4 +1,4 @@
-TIANLALA PHOTOBOOTH  /  FLASHBOX 1.4.6
+TIANLALA PHOTOBOOTH  /  FLASHBOX 1.4.8
 Windows x64  •  Operator guide
 
 GET STARTED
@@ -28,12 +28,20 @@ GET STARTED
    Click Test print, inspect the preview, then confirm Print for one real sheet.
    The separate Windows print dialog is available to an operator.
 
-4. Tap Click to Start, then select 6-Grid, 4-Grid or Single. Tap Choose a frame,
+4. Tap Click to Start and choose Print + QR or Digital only. Both give you
+   a QR download through Save to phone. Print + QR also offers a 4 × 6 print
+   after review. Select 6-Grid, 4-Grid or Single. Tap Choose a frame,
    preview the frame, then tap Open camera and Take photos.
    The countdown runs once per shot. Choose Stickers & more, change the frame or tap
    one thumbnail to retake. Save & finish writes the final JPEG. Print saves a
    copy first. Open Gallery to reprint, offer a new QR code or open the folder.
    If guest editing is disabled, the booth uses the event frame directly.
+
+   Printer down? Turn on Settings > Booth > Digital only and save settings.
+   Print + QR shows "Coming soon" and only Digital only can be selected.
+   Keep a QR mode enabled in Sharing.
+   When the printer is ready, use Devices > Test print, then turn off
+   Digital only and save settings to restore the choice on this PC.
 
 5. Check Settings > Booth > Locked fullscreen for guests. Save settings.
    The booth opens full screen, hides operator controls, keeps the display awake
@@ -127,7 +135,9 @@ Save to phone
    Local booth Wi-Fi links last 15 minutes. Anyone with a working link can
    select individual files or download the whole ZIP. Keep the code private.
    New albums include the finished layout, unframed pictures, one GIF per
-   photo and one combined video. Preparing the album takes a few seconds.
+   photo and one combined video. Clips are prepared on this PC during review.
+   On a connected booth, scan as soon as the code appears. Leave the phone
+   page open and the album loads automatically when the upload finishes.
    Older saves and items saved with sharing off may
    have one file only.
    Each new code is independent. Downloaded copies remain on guests' devices.

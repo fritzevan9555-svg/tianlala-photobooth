@@ -30,7 +30,7 @@ Build first. Run tests sequentially from the project root. They share output loc
 
 ~~~powershell
 $ErrorActionPreference = 'Stop'
-foreach ($suite in 'operator','booth','editor','themes','frame-proof','devices','rollout','pairing','cloud','phone-expiry','gif-quality','media','guest','camera-resolution','camera-faults','printer-faults','direct-print','print-recovery','print-orientation','booth-soak') {
+foreach ($suite in 'operator','booth','editor','themes','frame-proof','devices','rollout','pairing','cloud','phone-expiry','fast-share','gif-quality','media','guest','camera-resolution','camera-faults','printer-faults','direct-print','print-recovery','print-orientation','booth-soak') {
     node "tests/$suite.cjs"
     if ($LASTEXITCODE) { throw "Failed $suite" }
 }
@@ -38,6 +38,8 @@ node tests/reliability.cjs --fast
 ~~~
 
 The packaged `--self-test` mode uses Chromium's synthetic camera, a simulated printer list, simulated paper settings and PDF output. The direct print tests run the production handler with substitute Windows and Electron responses. The rollout test installs a copy and a shortcut inside its own test directory. The cloud tests use Miniflare. For timed countdowns, drop `--fast`. Set `FLASHBOX_CYCLES` to change the number of sessions.
+
+**Guest delivery.** Run `node tests/delivery.cjs` to check the Print + QR and Digital only paths in a disposable profile. It tests six screen sizes, retakes, QR sharing, a simulated print, blocked digital print requests and the saved operator setting. Screenshots appear in `tests/results/delivery-*.png`.
 
 **Operator access.** Run `node tests/operator.cjs` to check PIN setup and changes, cooldowns, kiosk recovery, gallery and settings access, and relocking after inactivity. The test uses a disposable profile with a simulated camera and printer. It never changes the operator PIN on your booth.
 
@@ -98,4 +100,4 @@ Run `node prepare-mobile.cjs YOUR-SUBDOMAIN` with the workers.dev subdomain labe
 | [sharing](../src/sharing.cjs) · [Worker](../src/service/worker.mjs) · [phone](../src/service/phone.js) | Pairing, uploads, local sharing, expiry and downloads |
 | [catalog](../src/catalog.cjs) · [preflight](../src/preflight.cjs) · [health](../src/health.cjs) | Device guide, driver status, print queue and disk checks |
 
-The Tianlala mark was redrawn from the supplied reference. The velvet texture and sample photos were generated for this project. See the [font notices](../src/assets/credits.txt), [gifenc license](../src/vendor/gifenc-LICENSE.txt) and [QR generator license](../src/vendor/qrcode-LICENSE.txt). Electron and Chromium notices ship alongside the executable.
+The Tianlala mark was redrawn from the supplied reference. The velvet texture and sample photos were generated for this project. See the [font notices](../src/assets/credits.txt), [gifenc license](../src/vendor/gifenc-LICENSE.txt), [MP4 muxer license](../src/vendor/mp4-muxer-LICENSE.txt) and [QR generator license](../src/vendor/qrcode-LICENSE.txt). Electron and Chromium notices ship alongside the executable.

@@ -11,6 +11,7 @@ const headers={
 }
 const maxSize=16*1024*1024
 const retentionMs=24*60*60*1000
+const reservationMs=120000
 const uploadTimeoutMs=15*60*1000
 function reply(body,status=200,type='text/plain; charset=utf-8') {
   return new Response(body,{status,headers:{...headers,'content-type':type}})
@@ -22,12 +23,12 @@ function matches(bytes,expected){
   return /^[a-f0-9]{64}$/.test(expected||'')&&crypto.subtle.timingSafeEqual(bytes,Uint8Array.from(expected.match(/../g),x=>parseInt(x,16)))
 }
 function hex(bytes){return Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('')}
-async function allowed(req,env,size){
+async function allowed(req,env,size,reserve){
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.get('authorization')||'')?.[1]
   if(!token)return 401
   const hash=await digest(token)
   if(matches(hash,env.UPLOAD_HASH))return 200
-  return env.KEEPSAKES.getByName('registry:v1').authorize(hex(hash),size)
+  return env.KEEPSAKES.getByName('registry:v1').authorize(hex(hash),size,reserve)
 }
 // Each upload has its own short-lived object. Only the encrypted bytes leave the booth.
 export class Keepsake extends DurableObject {
@@ -37,6 +38,7 @@ export class Keepsake extends DurableObject {
     if(!this.initialized){
       sql.exec('CREATE TABLE IF NOT EXISTS booth (id TEXT PRIMARY KEY, minute INTEGER, uses INTEGER)')
       sql.exec('CREATE TABLE IF NOT EXISTS usage (day INTEGER PRIMARY KEY, activations INTEGER, parts INTEGER)')
+      sql.exec('CREATE TABLE IF NOT EXISTS holds (id TEXT PRIMARY KEY, minute INTEGER, uses INTEGER)')
       this.initialized=true
     }
     return sql
@@ -50,24 +52,51 @@ export class Keepsake extends DurableObject {
     sql.exec('INSERT INTO booth VALUES(?,0,0)',id)
     return 201
   }
-  authorize(id,size){
+  authorize(id,size,reserve=false){
     const sql=this.registry()
     const booth=sql.exec('SELECT minute,uses FROM booth WHERE id=?',id).toArray()[0]
     if(!booth)return 401
-    if(!size)return 200
+    if(!size&&!reserve)return 200
     const minute=Math.floor(Date.now()/60000),day=Math.floor(minute/1440)
     const uses=booth.minute===minute?booth.uses:0
     const parts=Math.ceil(size/524288)+4
     const spent=sql.exec('SELECT parts FROM usage WHERE day=?',day).toArray()[0]?.parts||0
     if(uses>=12||spent+parts>30000)return 429
+    if(reserve){
+      const previous=sql.exec('SELECT uses FROM holds WHERE id=? AND minute=?',id,minute).toArray()[0]?.uses||0
+      if(previous>=12)return 429
+      sql.exec('INSERT OR REPLACE INTO holds VALUES(?,?,?)',id,minute,previous+1)
+      return 200
+    }
     sql.exec('INSERT INTO usage VALUES(?,0,?) ON CONFLICT(day) DO UPDATE SET parts=parts+excluded.parts',day,parts)
     sql.exec('UPDATE booth SET minute=?,uses=? WHERE id=?',minute,uses+1,id)
     return 200
   }
-  async save(stream,size) {
+  async reserve(owner){
+    const expiry=Date.now()+reservationMs
+    await this.ctx.storage.setAlarm(expiry)
+    await this.ctx.storage.put('info',{pending:true,owner,expiry})
+  }
+  async save(stream,size,owner=null) {
     const storage=this.ctx.storage
     // Keep partial uploads short-lived even if the uploader disconnects.
     const timeout=Date.now()+uploadTimeoutMs
+    // Claim exactly once, before reading any bytes. Readers see only
+    // pending status until the last part and its metadata are committed.
+    if(owner){
+      const claimed=await storage.transaction(async tx=>{
+        const info=await tx.get('info')
+        if(!info?.pending||info.claimed||info.expiry<=Date.now()||info.owner!==owner)return false
+        await tx.put('info',{pending:true,claimed:true,expiry:timeout})
+        return true
+      })
+      if(!claimed){
+        // Drain the bounded, authenticated request so a large rejected upload
+        // gets a normal conflict response instead of a connection reset.
+        await stream.pipeTo(new WritableStream())
+        return null
+      }
+    }
     await storage.setAlarm(timeout)
     const reader=stream.getReader()
     let part=new Uint8Array(512*1024),at=0,index=0,total=0
@@ -109,6 +138,7 @@ export class Keepsake extends DurableObject {
       await storage.deleteAll()
       return null
     }
+    if(info.pending)return reply('Preparing',202)
     let part=0
     const content=new ReadableStream({
       type:'bytes',
@@ -152,15 +182,24 @@ export default {
       const status=await env.KEEPSAKES.getByName('registry:v1').activate(id)
       return reply(status===429?'Try later':'Flashbox v1',status)
     }
-    if(request.method==='POST'&&(path==='/upload'||path==='/ready')){
+    if(request.method==='POST'&&['/upload','/ready','/reserve'].includes(path)){
       const size=Number(request.headers.get('content-length'))
       const valid=Number.isInteger(size)&&size>=28&&size<=maxSize
-      const status=await allowed(request,env,path==='/upload'&&valid?size:0)
+      const status=await allowed(request,env,path==='/upload'&&valid?size:0,path==='/reserve')
       if(status!==200)return reply(status===429?'Try later':'Unauthorized',status)
       if(path==='/ready')return reply('Flashbox v1')
+      const reserved=request.headers.get('x-album-id')
+      if(reserved!==null&&(path!=='/upload'||!/^[\w-]{32}$/.test(reserved)))return reply('Invalid reservation',400)
+      const id=reserved||btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replaceAll('+','-').replaceAll('/','_')
+      const album=env.KEEPSAKES.getByName(id)
+      const owner=(reserved||path==='/reserve')?hex(await digest(request.headers.get('authorization'))):null
+      if(path==='/reserve'){
+        await album.reserve(owner)
+        return reply(JSON.stringify({id}),201,'application/json')
+      }
       if(!request.body||!valid)return reply('Invalid size',413)
-      const id=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replaceAll('+','-').replaceAll('/','_')
-      const expiry=await env.KEEPSAKES.getByName(id).save(request.body,size)
+      const expiry=await album.save(request.body,size,owner)
+      if(!expiry)return reply('Reservation unavailable',409)
       return reply(JSON.stringify({id,expiry}),201,'application/json')
     }
     return reply('Not found',404)

@@ -84,6 +84,20 @@ const liveCount=15,frameMs=100,gifWidth=960
 // Includes headroom for all ten ZIP entries and the encrypted envelope.
 const albumBudget=16*1024*1024-2048
 let gifSession=new AbortController()
+let preparedLive=null
+function resetPreparation(){
+  gifSession.abort()
+  gifSession=new AbortController()
+  preparedLive=null
+}
+function prepareLive(shots){
+  if(preparedLive?.shots===shots)return preparedLive.job
+  // Only the bursts are immutable. Compose the guest's final edits at save.
+  const job=makeLiveAlbum(shots,()=>page==='review'&&photos===shots)
+  preparedLive={shots,job}
+  job.catch(()=>{if(preparedLive?.job===job)preparedLive=null})
+  return job
+}
 function encodeLoop(photos,width=gifWidth,maxBytes=albumBudget,signal=gifSession.signal){
   return new Promise((resolve,reject)=>{
     if(signal.aborted||maxBytes<=0)return reject(Error('GIF unavailable.'))
@@ -126,43 +140,71 @@ async function sampleLiveFrames(frames,first,last,ticket){
     frames.push(liveFrame(feed,edit.flip))
   }
 }
+function encodeVideo(bursts,signal){
+  return new Promise((resolve,reject)=>{
+    if(signal.aborted)return reject(Error('Session ended.'))
+    const worker=new Worker('video-worker.js')
+    function finish(bytes){
+      worker.terminate()
+      clearTimeout(timer)
+      signal.removeEventListener('abort',cancel)
+      if(bytes?.length)resolve({video:bytes,format:'mp4'})
+      else reject(Error('Video encoder unavailable.'))
+    }
+    const cancel=()=>finish(null)
+    const timer=setTimeout(cancel,8000)
+    signal.addEventListener('abort',cancel,{once:true})
+    worker.onmessage=e=>finish(e.data)
+    worker.onerror=e=>{e.preventDefault();cancel()}
+    try{worker.postMessage({bursts,frameMs})}catch{cancel()}
+  })
+}
 async function makeLiveAlbum(shots,valid){
-  const canvas=makeCanvas(1280,720)
-  const g=canvas.getContext('2d',{alpha:false})
   const bursts=shots.map(s=>liveShots.get(s))
   if(bursts.some(b=>b?.length!==liveCount))throw Error('Live capture is incomplete.')
   const abort=new AbortController()
-  // One worker at a time bounds memory. Encode in parallel with video playback.
   const signal=AbortSignal.any([abort.signal,gifSession.signal])
-  const gifs=(async()=>{
-    const results=[]
-    for(const burst of bursts){
+  const gifs=[]
+  let next=0
+  const encodeGifs=async()=>{
+    while(next<bursts.length){
       if(!valid()||signal.aborted)throw Error('Session ended.')
-      results.push(await encodeLoop(burst,gifWidth,albumBudget,signal))
+      const i=next++
+      gifs[i]=await encodeLoop(bursts[i],gifWidth,albumBudget,signal)
     }
-    return results
-  })()
-  gifs.catch(()=>{})
-  let video,deadline
+  }
   try{
-    for(const burst of bursts){
-      for(const uri of burst){
-        const image=await decodeImage(uri)
-        if(deadline)await wait(Math.max(0,deadline-performance.now()))
-        if(!valid())throw Error('Session ended.')
-        if(!video){
-          video=videoSession(canvas,abort.signal,bursts.length*liveCount/10,false)
-          deadline=performance.now()
-        }
-        g.drawImage(image,0,0,1280,720)
-        deadline+=frameMs
-      }
-    }
-    await wait(Math.max(0,deadline-performance.now()))
-    video.finish()
-    const [file,loops]=await Promise.all([video.done,gifs])
-    return {gifs:loops,video:new Uint8Array(await file.blob.arrayBuffer()),format:file.ext}
+    const video=encodeVideo(bursts,signal).catch(()=>{
+      if(signal.aborted||!valid())throw Error('Session ended.')
+      return recordBursts(bursts,valid,signal)
+    })
+    // Limit simultaneous full-size GIF buffers on small booth PCs.
+    const parallel=navigator.hardwareConcurrency>=6&&navigator.deviceMemory>=8
+    const [file]=await Promise.all([video,encodeGifs(),parallel&&encodeGifs()])
+    return {...file,gifs}
   }finally{abort.abort()}
+}
+async function recordBursts(bursts,valid,signal){
+  const canvas=makeCanvas(1280,720)
+  const g=canvas.getContext('2d',{alpha:false})
+  let video,deadline
+  for(const burst of bursts){
+    for(const uri of burst){
+      const image=await decodeImage(uri)
+      if(deadline)await wait(Math.max(0,deadline-performance.now()))
+      if(signal.aborted||!valid())throw Error('Session ended.')
+      if(!video){
+        video=videoSession(canvas,signal,bursts.length*liveCount/10,false)
+        deadline=performance.now()
+      }
+      g.drawImage(image,0,0,1280,720)
+      deadline+=frameMs
+    }
+  }
+  await wait(Math.max(0,deadline-performance.now()))
+  video.finish()
+  const file=await video.done
+  return {video:new Uint8Array(await file.blob.arrayBuffer()),format:file.ext}
 }
 function fitAlbumPhotos(album,shots,bytes){
   // Give small JPEGs their actual size and share the remaining space between
@@ -431,36 +473,58 @@ async function offerDownload(sample=false){
   modal.oncancel=e=>{if($('qrBack').disabled)e.preventDefault()}
   modal.querySelector('[data-close]').disabled=true
   modal.showModal()
+  let pending,failed=false
+  function reserveAlbum(){
+    if(!['auto','online'].includes(settings.shareMode))return
+    pending=call('reserveAlbum',{mode:settings.shareMode}).catch(()=>null).then(info=>{
+      if(!valid()||failed||!info)return null
+      $('transferTitle').textContent='Your photo album'
+      $('qrImage').src=info.qr
+      $('qrImage').hidden=false
+      $('qrStatus').textContent='Scan now. Your album will open automatically on your phone.'
+      $('qrTime').textContent='Preparing your files… Keep this screen open.'
+      lastActive=Date.now()
+      return info.reservation
+    })
+  }
   try{
+    if(!sample&&from==='review'&&!saved)reserveAlbum()
     if(!sample)$(from).inert=true
     try{
       if(!sample&&from==='motion')await saveMotion()
       if(!sample&&from==='review')await saveCopy()
     }finally{
       if(!sample)$(from).inert=false
-      $('qrBack').disabled=false;modal.querySelector('[data-close]').disabled=false
-      if(valid())$('qrBack').focus({preventScroll:true})
     }
     if(!valid())return
     const name=from==='detail'?detailName:saved
-    $('qrStatus').textContent='Preparing a private link…'
+    if($('qrImage').hidden)$('qrStatus').textContent='Preparing a private link…'
     let link=activeLink
     if(sample||link?.name!==name||link.expiry<Date.now()+30000){
       let album=false
       if(!sample){
         const bundle=await call('bundleInfo',name)
         if(!valid())return
+        if(bundle&&!pending)reserveAlbum()
         if(bundle?.stills){
-          $('qrStatus').textContent='Making your video and GIF…'
+          if($('qrImage').hidden)$('qrStatus').textContent='Making your video and GIF…'
           const clips=await recap(bundle.stills,valid,bundle.bytes)
           if(!valid())return
           await call('addRecap',{name,clips})
         }
         album=!!bundle
         if(!valid())return
-        $('qrStatus').textContent=album?'Preparing your private album…':'Preparing a private link…'
+        if($('qrImage').hidden)$('qrStatus').textContent=album?'Preparing your private album…':'Preparing a private link…'
       }
-      const info=await call(sample?'testQR':'share',{name:sample?undefined:name,mode:settings.shareMode,adapter:settings.adapter,album})
+      const reservation=await pending
+      if(!valid())return
+      if(reservation&&!album)throw Error('The album could not be saved. Go back and try again for a photo link.')
+      if(reservation)$('qrTime').textContent='Uploading… Keep this screen open.'
+      else {
+        $('qrBack').disabled=false
+        modal.querySelector('[data-close]').disabled=false
+      }
+      const info=await call(sample?'testQR':'share',{name:sample?undefined:name,mode:settings.shareMode,adapter:settings.adapter,album,reservation})
       if(!valid())return
       link={...info,name,album}
       if(sample&&!info.local)await sharingSettings()
@@ -488,9 +552,19 @@ async function offerDownload(sample=false){
     }
     expiryTimer=setInterval(tick,1000);tick()
   }catch(e){
+    failed=true
     if(!valid())return
+    call('cancelShare')
+    $('qrImage').hidden=true
+    $('qrImage').removeAttribute('src')
+    $('transferTitle').textContent=sample?'Test QR':'Save to phone'
     $('qrStatus').textContent=e.message.replace(/^.*?Error: /,'')
-    $('qrTime').textContent=sample?'Check the selected sharing mode and connection, then try again.':saved||from==='detail'?'Your file is saved on this PC. The operator can share it later.':'Go back and try saving again.'
+    $('qrTime').textContent=sample?'Check the selected sharing mode and connection, then try again.':saved||from==='detail'?'Your file is saved on this PC. Go back and try again for a new code.':'Go back and try saving again.'
+  }finally{
+    if(valid()){
+      $('qrBack').disabled=false;modal.querySelector('[data-close]').disabled=false
+      $('qrBack').focus({preventScroll:true})
+    }
   }
 }
 function qrDuration(seconds){

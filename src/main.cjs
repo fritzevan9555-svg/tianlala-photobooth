@@ -39,8 +39,9 @@ const downloads=new Downloads({root:app.getPath('userData'),testing,safeStorage,
 const access=testing&&!process.argv.includes('--test-operator')?null:new (require('./operator.cjs').Operator)(app.getPath('userData'))
 const restricted=()=>access?!access.authorized:guestMode
 const currentFiles=new Set()
-let mediaSession=0
-function resetMedia(){
+let mediaSession=0,digitalOnly=false
+function resetMedia(blockPrint=false){
+  digitalOnly=blockPrint
   access?.lock()
   mediaSession++
   downloads.cancel()
@@ -223,7 +224,8 @@ async function install() {
   return 'Installed. Start Flashbox from your desktop shortcut.'
 }
 let printing = false
-async function printSheet({printer,copies}) {
+async function printSheet({printer,copies,test}) {
+  if(digitalOnly&&!(test===true&&!restricted()))throw Error('Digital only. Printing is disabled for this session.')
   if (printing) throw Error('Another print is still in progress.')
   if(typeof printer!=='string'||printer.length>512||printer.includes('\0'))throw Error('Invalid printer name.')
   if (guestMode && restricted() && (!printer || copies!==1)) throw Error('An operator must configure a printer first.')
@@ -304,8 +306,9 @@ async function request(event, command, value) {
     }
     case 'save': return savePhoto(value)
     case 'saveClip': return saveClip(value)
-    case 'resetMedia': resetMedia();return
+    case 'resetMedia': resetMedia(value?.digitalOnly===true);return
     case 'cancelShare':downloads.cancel();return
+    case 'reserveAlbum':return downloads.reserve(value.mode)
     case 'shareStatus':return downloads.status()
     case 'autoConnect':if(!testing)await fs.rm(downloads.optOut,{force:true});return
     case 'testQR':return downloads.share({name:testCard,mode:value.mode,adapter:value.adapter})

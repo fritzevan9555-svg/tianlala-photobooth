@@ -23,7 +23,7 @@ async function check(){
       await $('reuseLogo').onclick()
       config.logo=draft.logo
       goHome()
-      $('enter').click();start()
+      $('enter').click();$('chooseDigital').click();start()
       await $('shutter').onclick()
       await offerDownload()
       if(!$('qrImage').hidden||!saved||!$('qrStatus').textContent.includes('not paired'))throw Error('Offline recovery failed')

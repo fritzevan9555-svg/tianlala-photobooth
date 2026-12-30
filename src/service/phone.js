@@ -88,6 +88,39 @@ function watchExpiry(items,deadline,expires){
   window.addEventListener('pageshow',check)
   check()
 }
+async function fetchFile(id,kind){
+  const started=Date.now()
+  let failures=0
+  while(Date.now()-started<120000){
+    let delay
+    try{
+      const resp=await fetch('/file/'+id,{cache:'no-store',referrerPolicy:'no-referrer',credentials:'omit',signal:AbortSignal.timeout(60000)})
+      if(resp.status===404||resp.status===410)return null
+      if(resp.status===202){
+        await resp.text()
+        const elapsed=Date.now()-started
+        $('status').textContent='Your album is on its way. Keep this page open and it will load automatically.'
+        delay=elapsed<5000?500:elapsed<15000?1000:2500
+      }else if(resp.ok){
+        $('status').textContent='Downloading your '+kind+'…'
+        const expires=Number(resp.headers.get('x-flashbox-expires'))
+        const serverTime=Number(resp.headers.get('x-flashbox-now'))
+        const deadline=Date.now()+expires-serverTime
+        const bytes=await resp.arrayBuffer()
+        return {bytes,expires,serverTime,deadline}
+      }else if(resp.status===408||resp.status>=500){
+        await resp.body?.cancel()
+        throw Error()
+      }else break
+    }catch{
+      if(++failures>2)break
+      $('status').textContent='Reconnecting… Keep this page open.'
+      delay=500*failures
+    }
+    await new Promise(resolve=>setTimeout(resolve,delay))
+  }
+  throw Error('Download unavailable')
+}
 async function load() {
   const match=/^#([A-Za-z0-9_-]{32})\.(local|[A-Za-z0-9_-]{43})\.(jpg|gif|mp4|webm|zip)$/.exec(location.hash)
   if(!match) {
@@ -101,13 +134,10 @@ async function load() {
   $('status').textContent='Keep this page open while it loads.'
   $('retry').hidden=true
   try {
-    const resp=await fetch('/file/'+id,{cache:'no-store',referrerPolicy:'no-referrer',credentials:'omit',signal:AbortSignal.timeout(60000)})
-    if(resp.status===404||resp.status===410)return showExpired()
-    if(!resp.ok)throw Error()
-    const expires=Number(resp.headers.get('x-flashbox-expires'))
-    const serverTime=Number(resp.headers.get('x-flashbox-now'))
-    const deadline=Date.now()+expires-serverTime
-    let bytes=await resp.arrayBuffer()
+    const result=await fetchFile(id,kind)
+    if(!result)return showExpired()
+    const {expires,serverTime,deadline}=result
+    let bytes=result.bytes
     if(key!=='local'){
       if(local||!crypto.subtle)throw Error()
       const secret=await crypto.subtle.importKey('raw',keyBytes(key),'AES-GCM',false,['decrypt'])

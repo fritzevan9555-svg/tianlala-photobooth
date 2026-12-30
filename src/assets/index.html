@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="tianlala.css">
   <link rel="stylesheet" href="editor.css">
   <link rel="stylesheet" href="operator.css">
+  <link rel="stylesheet" href="delivery.css">
   <script src="ui.js" defer></script>
   <script src="print.js" defer></script>
   <script src="stickers.js" defer></script>
@@ -25,6 +26,7 @@
   <header>
     <img id="mastLogo" src="tianlala.svg" alt="Tianlala Photobooth" hidden>
     <div class="wordmark"><svg viewBox="0 0 48 42" aria-hidden="true"><path fill="currentColor" d="M2 14Q2 8 9 8H12L15 3Q16 1 19 1H29Q32 1 33 3L36 8H39Q46 8 46 15V33Q46 40 39 40H9Q2 40 2 33Z"/><circle cx="24" cy="23" r="10" stroke="var(--paper)" stroke-width="3.4" fill="none"/><circle cx="39" cy="14.5" r="2" fill="var(--paper)"/></svg>Flashbox</div>
+    <button id="changeDelivery" class="plain" data-icon="back" hidden>Back</button>
     <div id="demoLabel" hidden>Sample mode</div>
     <div class="spacer"></div>
     <nav id="homeTools" aria-label="Booth tools">
@@ -43,6 +45,31 @@
       <button id="enter">Click to Start</button>
     </div>
     <button id="poster" hidden aria-label="Start session"></button>
+    <section id="delivery" aria-labelledby="deliveryHeading" hidden>
+      <h2 id="deliveryHeading">Print or <span>digital?</span></h2>
+      <p>Choose how to get your photos</p>
+      <div class="delivery-options">
+        <button id="choosePrint">
+          <span id="printSoon" data-icon="print" hidden>Coming soon</span>
+          <span class="delivery-art" aria-hidden="true">
+            <span class="small-print"><img data-demo="0" alt=""></span>
+            <span class="grid-print"><img data-demo="3" alt=""><img data-demo="1" alt=""><img data-demo="2" alt=""><img data-demo="4" alt=""></span>
+          </span>
+          <strong>Print + QR</strong>
+          <span class="delivery-copy" id="printDescription">Get a 4 × 6 print and a digital copy.</span>
+          <span class="delivery-arrow" data-icon="arrow" aria-hidden="true"></span>
+        </button>
+        <button id="chooseDigital">
+          <span class="delivery-art" aria-hidden="true">
+            <span class="photo-phone"><img data-demo="0" alt=""></span>
+            <span class="qr-badge" data-icon="qr"></span>
+          </span>
+          <strong>Digital only</strong>
+          <span class="delivery-copy">Scan a QR code to save to your phone.</span>
+          <span class="delivery-arrow" data-icon="arrow" aria-hidden="true"></span>
+        </button>
+      </div>
+    </section>
     <div class="welcome">
       <div class="choose">
         <div class="event-tag" id="eventTag" hidden></div>
@@ -54,7 +81,7 @@
           <button data-layout="single" aria-pressed="false"><span class="shape single"></span>Single</button>
         </div>
         <button id="start" class="primary wide big">Start session <span data-icon="arrow"></span></button>
-        <div class="stats"><span data-icon="camera" id="shotStat"></span><i></i><span data-icon="timer" id="timeStat"></span></div>
+        <div class="stats"><span data-icon="camera" id="shotStat"></span><i></i><span data-icon="timer" id="timeStat"></span><i id="deliveryDot" hidden></i><span id="deliveryStat" hidden></span></div>
       </div>
       <div class="collage" role="img" aria-label="Two photo strips of friends laughing together, in black and white and in color">
         <div class="sample back">
@@ -234,14 +261,16 @@
           <p class="hint">Use a trusted network that lets phones reach this PC. Local transfers use HTTP.</p>
         </div>
         <div id="boothTab" class="panel" hidden>
+          <div class="delivery-setting">
+            <label class="check">Digital only<input type="checkbox" id="digitalOnly" aria-describedby="deliveryHint"></label>
+            <p class="hint" id="deliveryHint">Mark Print + QR as “Coming soon” and offer QR downloads only. Turn this off when the printer is ready.</p>
+          </div>
           <h3>Photos folder</h3><p class="hint" id="folderPath"></p>
           <label class="check">Locked fullscreen for guests<input type="checkbox" id="guest"></label>
           <p class="hint">Keeps the screen awake and opens full screen on launch. Tap the lock or press <b>Ctrl + Shift + G</b> on the welcome screen and enter your PIN to leave. Windows shortcuts can still switch apps.</p>
           <button type="button" id="changePin" class="secondary" data-icon="lock">Change operator PIN</button>
           <label>Reset inactive guest sessions after<select id="idleSeconds"><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option></select></label>
           <p class="hint">Guests see a warning before the screen resets. Unsaved photos are discarded.</p>
-          <label class="check">Allow printing<input type="checkbox" id="allowPrint"></label>
-          <p class="hint">Each 4 × 6 sheet fits one full-size 6-grid, 4-grid or single photo.</p>
           <label class="check">Guests can edit frames, templates and stickers<input type="checkbox" id="allowEdit"></label>
           <h3>Copy your design to another booth</h3>
           <div class="row"><button class="secondary" type="button" id="designSave" data-icon="save">Export design</button><button class="secondary" type="button" id="designOpen" data-icon="upload">Import design</button></div>

@@ -36,6 +36,23 @@ async function test(){
     await downloads.configure(secret)
     assert.deepEqual(await downloads.pair(),pair)
     assert(!(await fs.readFile(downloads.connection,'utf8')).includes(pair.token))
+    const id='a'.repeat(32)
+    downloads.readFile=async()=>Buffer.from('album fixture')
+    global.fetch=async()=>new Response('missing',{status:404})
+    assert.equal(await downloads.reserve('online'),null)
+    global.fetch=async(url,init)=>{
+      assert.equal(url,origin+'/upload')
+      assert.equal(init.headers['X-Album-Id'],undefined)
+      return Response.json({id,expiry:Date.now()+60000})
+    }
+    const upload={mode:'online',name:'test.zip'}
+    assert((await downloads.share(upload)).qr)
+    global.fetch=async()=>Response.json({id})
+    const ticket=await downloads.reserve('auto')
+    assert.equal(ticket.reservation,id)
+    downloads.cancel()
+    await assert.rejects(()=>downloads.share({...upload,reservation:id}),/new code/)
+    console.log('PASS legacy share fallback and canceled reservation isolation')
     global.fetch=async()=>new Response('denied',{status:401})
     await assert.rejects(()=>downloads.configure(secret))
     assert.deepEqual(await downloads.pair(),pair)

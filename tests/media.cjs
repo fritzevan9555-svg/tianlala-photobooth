@@ -102,6 +102,7 @@ async function main(){
       console.log('Capturing',kind)
       await w.evaluate(async()=>{guest=true;await call('guest',true);goHome()})
       await click('#enter')
+      await click('#chooseDigital')
       await click('#layouts [data-layout="'+kind+'"]')
       await click('#start')
       await w.waitForSelector('#themePicker')

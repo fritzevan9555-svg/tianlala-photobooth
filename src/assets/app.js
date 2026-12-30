@@ -2,6 +2,10 @@
 let layout='strip', page='home', fullscreen=false, photos=[], sessionDate, edit, filter='Original', saved='', retaking=-1
 let liveStream, sampleRun=false, busy=false, runId=0, audio, galleryOffset=0
 let cameraRetry, cameraWatch, lastActive=Date.now(), submitted=false
+// This choice belongs to one session. Only the operator's allowPrint setting persists.
+let delivery=null
+const hasDeliveryScreen=c=>c.shareMode!=='off'
+const canPrint=()=>config.allowPrint&&(page!=='review'||delivery!=='digital')
 const pages=all('.page')
 function navigate(target) {
   lastActive=Date.now()
@@ -11,6 +15,7 @@ function navigate(target) {
   $('homeTools').hidden=guest||target!=='home'
   $('fullBtn').hidden=guest||!!pinAccess&&target!=='home'
   $('operatorBtn').hidden=!pinAccess||!guest||target!=='home'
+  if(target!=='home')$('changeDelivery').hidden=true
   $('demoLabel').hidden=!(target==='home'?config.sampleMode:sampleRun) || !['home','capture','review','motion'].includes(target)
   if(target!=='home') {
     $('backdrop').hidden=true
@@ -73,7 +78,10 @@ function paintHome(c,skipPoster=false) {
   style.setProperty('--action',c.startColor)
   style.setProperty('--on-action',contrast(c.startColor))
   style.setProperty('--title-length',Math.min(1,16/Math.max(1,c.greeting.length+c.highlight.length)))
-  if(signature&&demoShots.length)formatPreviews()
+  // With a fixed layout the frame picker opens over the delivery buttons.
+  const ask=!poster&&!velvet&&!previewing&&hasDeliveryScreen(c)&&(!delivery||!!c.fixed)
+  if((signature||ask)&&demoShots.length)formatPreviews()
+  if(ask&&formatImages)for(const img of all('#delivery img:not([src])'))img.src=formatImages[img.dataset.demo]
   style.setProperty('--home-bg',c.paperColor)
   style.setProperty('--home-ink',c.textColor)
   style.setProperty('--home-accent',c.accent)
@@ -109,7 +117,15 @@ function paintHome(c,skipPoster=false) {
   $('velvet').style.setProperty('--logo-width',c.markSize+'vw')
   $('enter').style.backgroundColor=c.startColor
   $('enter').style.color=contrast(c.startColor)
-  document.querySelector('.welcome').hidden=poster||velvet
+  $('delivery').hidden=!ask
+  $('choosePrint').disabled=!c.allowPrint
+  $('printSoon').hidden=c.allowPrint
+  $('printDescription').textContent=c.allowPrint?'Get a 4 × 6 print and a digital copy.':'Printing is temporarily unavailable.'
+  $('changeDelivery').hidden=poster||velvet||previewing||!(ask?['poster','velvet'].includes(c.artMode):hasDeliveryScreen(c))
+  $('deliveryDot').hidden=$('deliveryStat').hidden=previewing||c.shareMode==='off'||ask
+  const digital=!c.allowPrint||delivery==='digital'
+  label($('deliveryStat'),digital?'qr':'print',digital?'Digital only':'Print + QR')
+  document.querySelector('.welcome').hidden=poster||velvet||ask
   document.querySelector('.welcome').classList.toggle('simple',plain)
   $('poster').hidden=!poster
   $('layouts').hidden=!!c.fixed;document.querySelector('.lead').hidden=!!c.fixed
@@ -117,14 +133,14 @@ function paintHome(c,skipPoster=false) {
 }
 function goHome() {
   endOperator()
-  gifSession.abort()
-  gifSession=new AbortController()
+  resetPreparation()
   liveShots=new WeakMap()
   stopCamera()
   releaseEditor()
   clearPlayback()
   clearTransfer()
-  call('resetMedia')
+  delivery=null
+  call('resetMedia',{digitalOnly:!config.allowPrint})
   if(isMotion())layout='strip'
   photos=[];edit=null;retaking=-1;saved='';busy=false
   $('retakes').replaceChildren();$('filters').replaceChildren()
@@ -139,9 +155,30 @@ function pickFrame(design=config){
   lastActive=Date.now()
   openEditor('frames',false,design)
 }
-$('poster').onclick=$('enter').onclick=()=>{lastActive=Date.now();config.fixed?pickFrame():paintHome(config,true)}
-$('start').onclick=()=>pickFrame()
+function beginSession(){
+  lastActive=Date.now()
+  delivery=null
+  if(config.fixed&&!hasDeliveryScreen(config))pickFrame()
+  else paintHome(config,true)
+}
+$('poster').onclick=$('enter').onclick=beginSession
+function chooseDelivery(kind){
+  if(page!=='home'||$('delivery').hidden||!hasDeliveryScreen(config)||previewing||studio)return
+  if(kind!=='digital'&&!(kind==='print'&&config.allowPrint))return
+  lastActive=Date.now()
+  delivery=kind
+  if(config.fixed)pickFrame()
+  else paintHome(config,true)
+}
+$('choosePrint').onclick=()=>chooseDelivery('print')
+$('chooseDigital').onclick=()=>chooseDelivery('digital')
+$('changeDelivery').onclick=()=>{
+  if(!$('delivery').hidden)goHome()
+  else beginSession()
+}
+$('start').onclick=()=>{if(!document.querySelector('.welcome').hidden)pickFrame()}
 function start(design) {
+  if(delivery==='digital')call('resetMedia',{digitalOnly:true})
   submitted=false
   pickedBeforeCamera=!!design
   photos=[];edit=copyConfig(design||config);filter='Original';saved='';sessionDate=new Date()
@@ -261,6 +298,7 @@ function showSample(n) {
   canvas.getContext('2d').drawImage(demoShots[n%6],0,0)
 }
 async function capture(index,reconnect=false) {
+  resetPreparation()
   stopCamera()
   retaking=index
   const ticket=runId
@@ -304,9 +342,11 @@ $('trySample').onclick=()=>{photos=[];sampleRun=true;capture(-1)}
 $('captureBack').onclick=()=>{
   if(retaking>=0){stopCamera();review();return}
   const previous=pickedBeforeCamera?edit:null
+  const choice=delivery
   goHome()
   if(previous){
-    if(!config.fixed&&['poster','velvet'].includes(config.artMode))paintHome(config,true)
+    delivery=choice
+    if(!config.fixed||choice)paintHome(config,true)
     pickFrame(previous)
   }
 }
@@ -396,10 +436,16 @@ function refreshReview() {
   $('reviewColors').parentElement.hidden=!canEdit
   $('changeFrame').value=edit.frame
   $('changeDecor').value=edit.decoration
-  $('print').hidden=!config.allowPrint||(guest&&submitted)
+  $('print').hidden=!canPrint()||(guest&&submitted)
+  const preferPrint=!$('print').hidden&&delivery==='print'&&!submitted
+  for(const [id,primary] of [['print',preferPrint],['sharePhoto',!preferPrint]]){
+    $(id).classList.toggle('primary',primary)
+    $(id).classList.toggle('secondary',!primary)
+  }
   sharingButtons('sharePhoto','save')
-  $('saveInfo').textContent=saved?'Saved to the gallery.':config.allowPrint?'Printing also saves a copy.':'Photos are saved on this PC.'
-  label($('save'),saved?'check':'save',saved?'Finish':'Save & finish')
+  $('saveInfo').textContent=saved?'Saved to the gallery.':canPrint()?'Printing also saves a copy.':config.shareMode==='off'?'Photos are saved on this PC.':'Choose Save to phone for your QR code.'
+  const qrOnly=!canPrint()&&config.shareMode!=='off'
+  label($('save'),saved?'check':'save',saved?'Finish':qrOnly?'Finish without QR':'Save & finish')
   $('discard').hidden=!!saved
   for(const b of $('filters').children)b.setAttribute('aria-pressed',String(b.dataset.filter===filter))
 }
@@ -426,6 +472,7 @@ function review() {
     b.append(previewImage(thumb),icon('again'));return b
   }))
   colors();refreshReview()
+  if(config.shareMode!=='off'&&photos.length&&photos.every(s=>liveShots.has(s)))prepareLive(photos)
 }
 $('discard').onclick=()=>$('confirm').showModal()
 $('discardYes').onclick=()=>{$('confirm').close();goHome()}
@@ -439,7 +486,8 @@ async function saveCopy() {
     const old=status.textContent
     status.textContent='Preparing live photos…'
     try{
-      const live=await makeLiveAlbum(selected,valid)
+      const ready=await prepareLive(selected)
+      const live={...ready,gifs:[...ready.gifs]}
       await fitLiveAlbum(live,album,uri,selected,valid)
       if(!valid())throw Error('Session ended.')
       album.live=live
@@ -448,7 +496,7 @@ async function saveCopy() {
       toast('Live clips unavailable. Saving the photos.')
     }finally{
       if(status===$('save'))label(status,'save',old)
-      else status.textContent=old
+      else if(status!==$('qrStatus')||$('qrImage').hidden)status.textContent=old
     }
   }
   if(album&&!album.live)fitAlbumPhotos(album,photos,albumBudget-Math.ceil(uri.length*.75))
@@ -471,14 +519,14 @@ function preferredQueue(preference,choices){
   return matches.length===1?matches[0]:''
 }
 async function printPreview(input,test=false) {
-  if(printing||openingPrint||$('printer').open||guest&&submitted)return
+  if(printing||openingPrint||$('printer').open||guest&&submitted||!test&&!canPrint())return
   openingPrint=true
   const from=page,ticket=runId,source=test?draft:edit,detail=detailName
   try {
   testPrinting=test
   const choices=await call('printers').catch(()=>[])
   if(ticket!==runId||page!==from||detail!==detailName||source!==(test?draft:edit)||
-    (test?!$('settings').open:!!document.querySelector('dialog[open]')))return
+    (test?!$('settings').open:!canPrint()||!!document.querySelector('dialog[open]')))return
   const printers=choices.filter(isBoothPrinter)
   const preferred=test?draft.pickPrinter:config.pickPrinter
   const auto=preferredQueue(preferred,printers)
@@ -507,7 +555,7 @@ $('print').onclick=()=>printPreview($('result'))
 $('reprint').onclick=()=>printPreview($('savedImage'))
 $('printer').oncancel=e=>{if(printing)e.preventDefault()}
 $('sendPrint').onclick=async()=>{
-  if(printing||!$('printer').open||guest&&submitted)return
+  if(printing||!$('printer').open||guest&&submitted||!testPrinting&&!canPrint())return
   printing=true
   const controls=all('#printer button,#printer select')
   controls.forEach(el=>el.disabled=true)
@@ -515,7 +563,8 @@ $('sendPrint').onclick=async()=>{
     if(page==='review'&&!testPrinting)await saveCopy()
     const printer=$('destination').value
     $('printInfo').textContent='Preparing print…'
-    const ok=await call('print',{printer,copies:printer?Number($('copies').value):1})
+    if(!testPrinting&&!canPrint())return
+    const ok=await call('print',{printer,copies:printer?Number($('copies').value):1,test:testPrinting})
     $('printer').close()
     if(ok&&page==='review'&&guest){submitted=true;if(config.shareMode==='off')goHome();else refreshReview()}
     toast(ok?'Sent to printer':'Print canceled')
@@ -574,7 +623,7 @@ $('next').onclick=()=>gallery(galleryOffset+24)
 $('toGallery').onclick=()=>gallery(galleryOffset)
 $('galleryBack').onclick=goHome
 $('folder').onclick=()=>call('folder')
-$('firstSession').onclick=()=>{goHome();pickFrame()}
+$('firstSession').onclick=()=>{goHome();beginSession()}
 window.addEventListener('keydown',e=>{
   if (e.repeat||printing||document.querySelector('dialog[open]'))return
   if(previewing){if(e.key==='Escape')$('endPreview').click();return}
@@ -595,12 +644,13 @@ window.addEventListener('keydown',e=>{
     if(page==='capture')$(busy?'cancelRun':'captureBack').click()
     else if(page==='detail')$('toGallery').click()
     else if(page==='gallery')goHome()
+    else if(page==='home'&&!$('changeDelivery').hidden)$('changeDelivery').click()
     else if(page==='home'&&['poster','velvet'].includes(config.artMode)&&$('poster').hidden&&$('velvet').hidden)goHome()
     else if(fullscreen&&!guest&&!pinAccess)setFull(false)
   }
   if(e.code==='Space'&&!['BUTTON','INPUT','SELECT'].includes(e.target.tagName)){
     if(page==='home'||page==='capture')e.preventDefault()
-    if(page==='home')$(!$('velvet').hidden?'enter':$('poster').hidden?'start':'poster').click()
+    if(page==='home'&&$('delivery').hidden)$(!$('velvet').hidden?'enter':$('poster').hidden?'start':'poster').click()
     else if(page==='capture'&&!busy)$('shutter').click()
   }
 })
@@ -636,7 +686,7 @@ for (const event of ['pointerdown','keydown','input','wheel'])window.addEventLis
 },true)
 function idleCheck() {
   if(pinDialog.open||operatorActive)return
-  const welcome=page==='home'&&!studio?.beforeCamera&&(document.querySelector('.welcome').hidden||!['poster','velvet'].includes(config.artMode))
+  const welcome=page==='home'&&!studio?.beforeCamera&&(!$('velvet').hidden||!$('poster').hidden||!delivery&&!['poster','velvet'].includes(config.artMode))
   if(!guest||busy||printing||$('review').inert||$('motion').inert||welcome){
     lastActive=Date.now();return
   }

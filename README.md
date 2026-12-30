@@ -14,9 +14,11 @@
 
 Flashbox is a Windows photo booth built for Tianlala Serpong. Guests can choose a 6-photo grid, a 4-photo grid or a single photo, retake any shot, decorate the frame, print a full 4 × 6 sheet and save the whole session to a phone. Capture, editing and printing work offline. The official Windows release connects to the shared Serpong download service automatically, so guests can use mobile data.
 
-> **[Flashbox 1.4.6 for Windows x64](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/tag/v1.4.6)**
+> **[Flashbox 1.4.8 for Windows x64](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/tag/v1.4.8)**
 >
-> **24-hour cloud albums.** Each new cloud upload gets a fixed download deadline. The phone page shows when the link expires. Close Flashbox and run the [1.4.6 installer](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/download/v1.4.6/Flashbox-Setup.msi) under the same Windows account to update the booth's countdown.
+> **Print + QR or Digital only.** Guests choose how to get their photos before picking a layout. The operator can pause printing while QR albums stay available. Close Flashbox and run the [1.4.8 installer](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/download/v1.4.8/Flashbox-Setup.msi) under the same Windows account.
+>
+> **24-hour cloud albums.** Guests can scan while the booth prepares their files. The phone page shows when the link expires.
 >
 > **Live GIFs.** Loops export at up to 960 × 540. A shared color palette keeps backgrounds steady. Larger albums can use smaller GIFs to keep all 15 frames in each loop.
 >
@@ -41,7 +43,11 @@ For unattended use, restrict the booth's Windows account separately. Flashbox co
 1. **Install.** Run [Flashbox-Setup.msi](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Setup.msi) and open the desktop shortcut. For portable use, extract the [entire ZIP](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Windows.zip) and open `Flashbox\Flashbox.exe`. Keep the folder together. Choose one method per PC.
 2. **Check the camera and printer.** Press **Ctrl + ,** and enter your PIN to open Settings. In **Devices**, select your camera, choose **Highest available · Auto** and press **Test camera**. For 4K UHD, look for **3840 × 2160** in the live readout. Choose your printer by name, set the matching paper in Windows and check a **Test print** on real media.
 3. **Try the QR.** Go to **Sharing → Test QR** with the booth online. Turn off Wi-Fi on your phone and scan the test card. The release connects on this first test or the first mobile transfer. No pairing file or operator login is needed.
-4. **Take a grid.** Press **Click to Start → 6-Grid → Choose a frame → Open camera → Take photos**. Use the thumbnails to retake a shot. Choose **Stickers & more**, then **Apply**. Try **Save to phone** and **Print** before opening the booth.
+4. **Take a grid.** Press **Click to Start → Print + QR → 6-Grid → Choose a frame → Open camera → Take photos**. Use the thumbnails to retake a shot. Choose **Stickers & more**, then **Apply**. Try **Save to phone** and **Print** before opening the booth.
+
+**If the printer needs attention**, turn on **Settings → Booth → Digital only** and save. A **Coming soon** banner appears on the disabled **Print + QR** card. Guests can still choose **Digital only** and use **Save to phone** for their QR album. Keep a QR mode enabled in **Sharing**. When the printer is ready, use **Devices → Test print**, then switch **Digital only** off and save. Each booth remembers its own setting. Each guest starts with a fresh choice.
+
+<img src="docs/images/digital-only.png" alt="Digital only mode with a gold Coming soon banner over the disabled Print + QR option" width="100%">
 
 > The Windows packages are unsigned. Compare the download with [SHA256.txt](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/SHA256.txt) and follow your PC's installation policy. If an earlier built-in installation exists, read the [operator guide](START%20HERE.txt) before updating.
 
@@ -61,6 +67,8 @@ A six-photo grid gives guests **fourteen downloads**. Tap any thumbnail to previ
 **Every photo layout includes motion in the QR album.** Choose 6-Grid, 4-Grid or Single. With QR sharing enabled, the camera captures a short burst around each shutter press. The still and its loop are replaced together on a retake. Tap **Save to phone** to open the album. A single photo gives four files, a four-shot grid gives ten and a six-shot grid gives fourteen. The video can fall back to WebM.
 
 **Individual photo quality.** Each JPEG keeps its capture dimensions when it fits the 16 MiB QR album. Flashbox tries stronger JPEG compression before reducing photo dimensions. Print layouts and video keep their own output sizes. Photos and GIFs from older sessions retain their original quality.
+
+**Scan as soon as the QR appears.** Flashbox prepares clips locally while guests review their photos. On a connected booth, tapping **Save to phone** can show the code while the encrypted album uploads. Keep the phone page open and the files appear automatically. The booth enables **Finish** once the upload succeeds.
 
 **Cloud links last 24 hours from upload.** Anyone with the link can download the album during that time. Scanning again keeps the same deadline. At expiry, the service blocks access and schedules deletion of the cloud copy. Local booth Wi-Fi links last 15 minutes. The operator can share a new code from the local Gallery. Older saves and sessions made with QR sharing off may contain only the finished file.
 

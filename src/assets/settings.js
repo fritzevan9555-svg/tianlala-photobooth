@@ -97,6 +97,7 @@ function previewFrame() {
   $('reuseLogo').hidden=!draft.startLogo&&draft.brand!=='TIANLALA'
 }
 function fillFields() {
+  $('digitalOnly').checked=!draft.allowPrint
   for(const k of formIDs) {
     const el=$(k)
     if(!el)continue
@@ -192,6 +193,7 @@ $('settingsBtn').onclick=()=>requirePin('settings')
 $('options').oninput=e=>{
   const el=e.target,k=el.id
   if(el.closest('#driverGuide'))return
+  if(k==='digitalOnly')draft.allowPrint=!el.checked
   if (formIDs.includes(k)) {
     draft[k]=el.type==='checkbox'?el.checked:typeof defaults[k]==='number'?Number(el.value):el.value
     if(k==='devices'||k==='cameraHeight')stopTest()
@@ -202,6 +204,12 @@ $('options').oninput=e=>{
 }
 $('options').onsubmit=async e=>{
   e.preventDefault()
+  if(!draft.allowPrint&&draft.shareMode==='off'){
+    activateTab('sharingTab')
+    $('shareMode').focus()
+    toast('Choose a QR sharing mode for Digital only.')
+    return
+  }
   if (draft.artMode==='poster' && !draft.background) {
     activateTab('startTab');toast('Choose a background image for your poster.');return
   }

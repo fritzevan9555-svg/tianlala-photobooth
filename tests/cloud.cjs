@@ -28,7 +28,7 @@ function emulator(token,short=false,inspect=false){
     workers:[{name:'tianlala-booth',compatibilityDate:'2026-12-01',
     modules:[
       ...(inspect?[{type:'ESModule',path:'probe.mjs',contents:probe}]:[]),
-      {type:'ESModule',path:'worker.mjs',contents:short?code.replace('const retentionMs=24*60*60*1000','const retentionMs=4000'):code},
+      {type:'ESModule',path:'worker.mjs',contents:short?code.replace('const retentionMs=24*60*60*1000','const retentionMs=4000').replace('const reservationMs=120000','const reservationMs=4000'):code},
       {type:'Text',path:'mobile.html',contents:source('mobile.html')},
       {type:'Text',path:'phone.txt',contents:source('phone.js')}
     ],
@@ -85,6 +85,31 @@ async function test(){
     assert.equal((await req('/activate',register)).status,201)
     assert.equal((await req('/activate',register)).status,200)
     assert.equal((await req('/ready',{method:'POST',headers:device})).status,200)
+    assert.equal((await req('/reserve',{method:'POST'})).status,401)
+    const reserve=()=>req('/reserve',{method:'POST',headers:device})
+    const ticket=await reserve()
+    assert.equal(ticket.status,201)
+    const {id}=await ticket.json()
+    const read=()=>req('/file/'+id)
+    assert.equal((await read()).status,202)
+    const payload=crypto.randomBytes(800000)
+    const upload=h=>req('/upload',{method:'POST',headers:{...h,'X-Album-Id':id},body:payload})
+    assert.equal((await upload(headers)).status,409)
+    assert.equal((await read()).status,202)
+    const responses=await Promise.all([upload(device),upload(device)])
+    assert.deepEqual(responses.map(x=>x.status).sort(),[201,409])
+    const committed=await responses.find(x=>x.status===201).json()
+    assert.equal(committed.id,id)
+    assert.equal((await upload(headers)).status,409)
+    const ready=await read()
+    assert.equal(ready.headers.get('x-flashbox-expires'),String(committed.expiry))
+    assert(payload.equals(Buffer.from(await ready.arrayBuffer())))
+    const abandoned=await (await reserve()).json()
+    assert.equal((await req('/file/'+abandoned.id)).status,202)
+    console.log('PASS early scan, owner check, concurrent claim and replay protection')
+    const other=crypto.randomBytes(32).toString('base64url')
+    assert.equal((await req('/activate',{...register,body:crypto.createHash('sha256').update(other).digest('hex')})).status,201)
+    device.authorization='Bearer '+other
     for(let i=0;i<13;i++){
       const r=await req('/upload',{method:'POST',headers:device,body:crypto.randomBytes(48)})
       if(i<12)assert.equal(r.status,201)
@@ -111,6 +136,8 @@ async function test(){
     while(Date.now()<stop&&(await inspectAlbum(mf,info.id)).count)await new Promise(resolve=>setTimeout(resolve,200))
     assert.deepEqual(await inspectAlbum(mf,info.id),{count:0,alarm:null},'alarm removes all chunks without any guest request')
     assert.equal((await req(link)).status,404)
+    assert.equal((await req('/file/'+abandoned.id)).status,404)
+    assert.equal((await read()).status,404)
     console.log('PASS upload authentication, multi-part round trip, repeat download, missing and expired links')
   }finally{await mf.dispose()}
 }

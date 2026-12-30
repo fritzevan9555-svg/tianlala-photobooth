@@ -27,18 +27,17 @@ function validatePair(data) {
     ||typeof data.token!=='string'||!/^[a-zA-Z0-9_-]{43}$/.test(data.token))throw Error('Choose the Tianlala booth connection file.')
   return {origin:data.origin,token:data.token}
 }
-function seal(bytes) {
-  const key=randomBytes(32)
+function seal(bytes,key=randomBytes(32)) {
   const iv=randomBytes(12)
   const cipher=createCipheriv('aes-256-gcm',key,iv)
   const content=Buffer.concat([iv,cipher.update(bytes),cipher.final(),cipher.getAuthTag()])
   return {content,key:key.toString('base64url')}
 }
-async function post(pair,route,body,signal) {
+async function post(pair,route,body,signal,headers={}) {
   let r
   try{
     r=await fetch(pair.origin+route,{method:'POST',redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(45000)]),
-      headers:{'Content-Type':'application/octet-stream',Authorization:'Bearer '+pair.token},body})
+      headers:{'Content-Type':'application/octet-stream',Authorization:'Bearer '+pair.token,...headers},body})
   }catch(e){
     if(signal.aborted)throw Error('Transfer canceled.')
     throw Error('The upload could not connect. Check the booth internet connection.')
@@ -51,10 +50,11 @@ async function post(pair,route,body,signal) {
   }
   return r
 }
-async function online(pair,bytes,ext,signal) {
-  const {content,key}=seal(bytes)
-  const r=await post(pair,'/upload',content,signal)
+async function online(pair,bytes,ext,signal,hold) {
+  const {content,key}=seal(bytes,hold?.key)
+  const r=await post(pair,'/upload',content,signal,hold?{'X-Album-Id':hold.id}:{})
   const {id,expiry}=await r.json()
+  if(hold&&id!==hold.id)throw Error('Please reopen the album and scan a new code.')
   if(!/^[\w-]{32}$/.test(id)||!Number.isSafeInteger(expiry))throw Error('Invalid upload response.')
   return link(pair.origin,id,key,ext,expiry,false)
 }
@@ -125,7 +125,32 @@ class Downloads {
     await fs.rm(this.connection,{force:true})
     this.reset()
   }
-  cancel(){this.active?.abort()}
+  cancel(){
+    this.active?.abort()
+    this.reserving?.abort()
+    this.hold=null
+  }
+  async reserve(mode){
+    if(!['auto','online'].includes(mode)||this.active)return null
+    this.reserving?.abort()
+    this.hold=null
+    const task=this.reserving=new AbortController()
+    const signal=AbortSignal.any([task.signal,AbortSignal.timeout(3500)])
+    try{
+      const pair=await this.pair()
+      if(!pair||signal.aborted)return null
+      const r=await post(pair,'/reserve',null,signal)
+      const {id}=await r.json()
+      if(signal.aborted||typeof id!=='string'||!/^[-\w]{32}$/.test(id))return null
+      const key=randomBytes(32)
+      const {qr}=link(pair.origin,id,key.toString('base64url'),'zip',null,false)
+      this.hold={id,key,pair}
+      return {qr,reservation:id}
+    }catch{
+      // Older servers and offline booths still use normal sharing.
+      return null
+    }finally{if(this.reserving===task)this.reserving=null}
+  }
   reset(){
     this.cancel()
     this.entries.clear()
@@ -183,14 +208,18 @@ class Downloads {
     this.server=server;this.ip=ip;this.host=ip+':'+server.address().port
   }
   resetListener(){this.entries.clear();this.clean()}
-  async share({name,mode,adapter}) {
+  async share({name,mode,adapter,reservation}) {
     if(this.active)throw Error('Please wait for the current transfer.')
     const task=new AbortController()
     this.active=task
     try {
       const ext=path.extname(name).slice(1)
       if(!Object.hasOwn(typeMap,ext))throw Error('Unsupported file type.')
-      let pair=await this.pair()
+      const hold=this.hold
+      this.hold=null
+      if(reservation&&(!hold||hold.id!==reservation||ext!=='zip'||!['auto','online'].includes(mode)))
+        throw Error('Please reopen the album and scan a new code.')
+      let pair=reservation?hold.pair:await this.pair()
       const data=await this.readFile(name)
       if(data.length>maxSize)throw Error('This file exceeds the 16 MB transfer limit. Please choose a shorter clip.')
       task.signal.throwIfAborted()
@@ -203,7 +232,7 @@ class Downloads {
       }
       if(mode==='online'||mode==='auto'&&pair){
         if(!pair)throw Error('Mobile-data sharing is not paired. Ask the booth operator to connect it.')
-        return await online(pair,data,ext,task.signal)
+        return await online(pair,data,ext,task.signal,reservation?hold:null)
       }
       if(!['auto','local'].includes(mode))throw Error('Choose a sharing mode.')
       await this.listen(adapter,task.signal)
