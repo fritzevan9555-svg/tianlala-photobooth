@@ -58,19 +58,19 @@ try {
 $cp=$null
 if ($q.Name -match "SELPHY CP1000" -or $q.DriverName -match "SELPHY CP1000") {
   try {
-    $cp=[bool](Get-CimInstance Win32_PnPEntity | Where-Object { $_.Present -and $_.DeviceID -like "USB*" -and ($_.DeviceID -match "CP1000" -or $_.Name -match "CP1000") })
+    $cp=[bool](Get-CimInstance Win32_PnPEntity -OperationTimeoutSec 2 -Filter "DeviceID LIKE 'USB%'" | Where-Object { $_.Present -and (-not $_.ConfigManagerErrorCode) -and ($_.DeviceID -match "CP1000" -or $_.Name -match "CP1000") })
   } catch {}
 }
 ConvertTo-Json -Depth 5 -Compress -InputObject @{queues=$q;cp1000=$cp}
 `
 const checking=new Map()
 async function queryPrinters(printer='') {
-  if(typeof printer!=='string'||printer.length>512||printer.includes('\0'))return null
+  if(typeof printer!=='string'||printer.length>512||printer.includes('\0')||!process.env.SystemRoot)return null
   if(checking.has(printer))return checking.get(printer)
   const task=promisify(execFile)(path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe'),
     ['-NoLogo','-NonInteractive','-NoProfile','-Command',query],
-    {env:{...process.env,FLASHBOX_QUEUE:printer},timeout:7500,windowsHide:true,encoding:'utf8',maxBuffer:1024*1024})
-    .then(({stdout})=>JSON.parse(stdout.trim()))
+    {env:{...process.env,FLASHBOX_QUEUE:printer},timeout:10000,windowsHide:true,encoding:'utf8',maxBuffer:1024*1024})
+    .then(({stdout})=>JSON.parse(stdout.replace(/^\uFEFF/,'').trim()))
     .catch(err=>{log('printer-check-unavailable',err.code);return null})
     .finally(()=>checking.delete(printer))
   checking.set(printer,task)
@@ -83,7 +83,7 @@ function inspectPrinter(data,printer,copies=1) {
   if(!queue)return {error:'The selected printer is missing. Check its connection and refresh the device list.'}
   const status=queue.Status
   if(!Number.isSafeInteger(status)||status<0||!Number.isSafeInteger(queue.JobCount)||queue.JobCount<0)return unknown
-  if(/^(?:FILE|PORTPROMPT):$/i.test(queue.PortName)||/PDF|XPS|OneNote|Fax|Generic \/ Text Only/i.test(printer+' '+queue.DriverName))
+  if(/^(?:FILE|PORTPROMPT|NUL|SHRFAX):$/i.test(queue.PortName)||/PDF|XPS|OneNote|Fax|Generic \/ Text Only/i.test(printer+' '+queue.DriverName))
     return {error:'Select a physical photo printer for direct printing.'}
   if (/SELPHY CP1000/i.test(printer+' '+queue.DriverName) && /^USB/i.test(queue.PortName) && data.cp1000!==true)
     return {error:'The SELPHY CP1000 queue exists but its USB connection was not detected. Check power and cable.'}

@@ -1,7 +1,7 @@
 'use strict'
 let layout='strip', page='home', fullscreen=false, photos=[], sessionDate, edit, filter='Original', saved='', retaking=-1
 let liveStream, sampleRun=false, busy=false, runId=0, audio, galleryOffset=0
-let cameraRetry, cameraWatch, lastActive=Date.now(), submitted=false
+let cameraRetry, cameraWatch, cameraAttempts=0, cameraFailStreak=0, printBreaker={tripped:false,reason:''}, activeRescueTicket='', usingBackupCamera=false, lastActive=Date.now(), submitted=false
 // This choice belongs to one session. Only the operator's allowPrint setting persists.
 let delivery=null, selectedCopies=1, draftCopies=1
 const hasDeliveryScreen=c=>c.shareMode!=='off'
@@ -118,9 +118,9 @@ function paintHome(c,skipPoster=false) {
   $('enter').style.backgroundColor=c.startColor
   $('enter').style.color=contrast(c.startColor)
   $('delivery').hidden=!ask
-  $('choosePrint').disabled=!c.allowPrint||c.fixed==='vstrip'
-  $('printSoon').hidden=c.allowPrint
-  $('printDescription').textContent=!c.allowPrint?'Printing is temporarily unavailable.':c.fixed==='vstrip'?'Strip is available for digital only.':'Get a 4 × 6 print and a digital copy.'
+  $('choosePrint').disabled=!c.allowPrint||c.fixed==='vstrip'||printBreaker.tripped
+  $('printSoon').hidden=c.allowPrint&&!printBreaker.tripped
+  $('printDescription').textContent=printBreaker.tripped?'Print + QR paused while staff checks the printer.':!c.allowPrint?'Printing is temporarily unavailable.':c.fixed==='vstrip'?'Strip is available for digital only.':'Get a 4 × 6 print and a digital copy.'
   $('printPrice').textContent=formatRupiah(payPrices().print)+' / sheet'
   $('digitalPrice').textContent=formatRupiah(payPrices().digital)
   $('printPrice').hidden=$('digitalPrice').hidden=!paymentsActive()
@@ -147,6 +147,9 @@ function goHome() {
   releaseEditor()
   clearPlayback()
   clearTransfer()
+  cameraAttempts=0
+  activeRescueTicket=''
+  usingBackupCamera=false
   delivery=null
   paidSession=null
   selectedCopies=1
@@ -164,6 +167,13 @@ function goHome() {
   for (const id of ['result','sheet','paper']) $(id).getContext('2d').clearRect(0,0,$(id).width,$(id).height)
   navigate('home')
   paintHome(config)
+  call('breakerStatus').then(s=>{
+    const next=s&&typeof s==='object'?s:{tripped:false,reason:''}
+    if(next.tripped!==printBreaker.tripped||next.reason!==printBreaker.reason){
+      printBreaker=next
+      if(page==='home')paintHome(config)
+    }
+  }).catch(()=>{})
 }
 let pickedBeforeCamera=false
 function pickFrame(design=config){
@@ -242,7 +252,7 @@ $('copyPicker').onkeydown=e=>{
 }
 function chooseDelivery(kind){
   if(page!=='home'||$('delivery').hidden||!hasDeliveryScreen(config)||previewing||studio)return
-  if(kind!=='digital'&&!(kind==='print'&&config.allowPrint&&config.fixed!=='vstrip'))return
+  if(kind!=='digital'&&!(kind==='print'&&config.allowPrint&&!printBreaker.tripped&&config.fixed!=='vstrip'))return
   lastActive=Date.now()
   if(kind==='print'){openCopyPicker();return}
   if(paymentsActive()){openPaymentCheckout('digital',1);return}
@@ -276,6 +286,20 @@ function stopCamera() {
   $('video').srcObject=null
   $('countdown').hidden=true
 }
+async function resolveCameraDevice(id,savedLabel='') {
+  if(!id)return ''
+  const wanted=typeof savedLabel==='string'?savedLabel.trim().toLowerCase():''
+  const devices=await navigator.mediaDevices?.enumerateDevices?.().catch(()=>[])
+  const cams=(devices||[]).filter(d=>d.kind==='videoinput'&&d.deviceId)
+  if(cams.some(c=>c.deviceId===id))return id
+  if(!wanted)return id
+  const matches=cams.filter(c=>(c.label||'').trim().toLowerCase()===wanted)
+  if(matches.length===1){
+    call('report','Camera ID refreshed for '+matches[0].label)
+    return matches[0].deviceId
+  }
+  return id
+}
 async function openCamera(id,recordAudio=false,preferredHeight=config.cameraHeight) {
   let expired=false, timer
   const device=id?{deviceId:{exact:id}}:{}
@@ -286,11 +310,26 @@ async function openCamera(id,recordAudio=false,preferredHeight=config.cameraHeig
   const preferred=manual?{...mode(preferredHeight),frameRate:{ideal:30}}:
     {width:{ideal:16384},height:{ideal:16384},resizeMode:{exact:'none'}}
   const acquire=video=>navigator.mediaDevices.getUserMedia({video:{...device,...video},audio:recordAudio})
-  const request=acquire(preferred).catch(error=>{
-    if(expired||manual||!['OverconstrainedError','NotReadableError','AbortError'].includes(error.name))throw error
+  const retryable=error=>!expired&&['NotReadableError','AbortError'].includes(error.name)
+  const request=acquire(preferred).catch(async error=>{
+    if(expired||error.name==='NotAllowedError')throw error
+    if(manual){
+      if(!retryable(error))throw error
+      await wait(350)
+      if(expired)throw error
+      return acquire(preferred)
+    }
+    if(!['OverconstrainedError','NotReadableError','AbortError'].includes(error.name))throw error
     // Some virtual devices require scaling, or fail to start at peak bandwidth.
     // Never switch devices, change audio, or retry a denied permission prompt.
-    return acquire(mode(error.name==='OverconstrainedError'?2160:1080))
+    try{
+      return await acquire(mode(error.name==='OverconstrainedError'?2160:1080))
+    }catch(next){
+      if(!retryable(next))throw next
+      await wait(350)
+      if(expired)throw next
+      return acquire(mode(720))
+    }
   })
   request.then(stream=>{if(expired)stream.getTracks().forEach(t=>t.stop())},()=>{})
   const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{expired=true;reject(Error('Camera setup timed out'))},12000)})
@@ -311,6 +350,27 @@ function usableFeed(v,stream) {
 function stalledCamera(){
   return new DOMException('No fresh camera frame','CameraStalled')
 }
+function blankCamera(){
+  return new DOMException('Camera image is blank','CameraBlank')
+}
+let blankCanvas=null
+function isBlankFrame(video){
+  try{
+    if(!video?.videoWidth||!video?.videoHeight)return false
+    if(!blankCanvas){blankCanvas=document.createElement('canvas');blankCanvas.width=16;blankCanvas.height=9}
+    const ctx=blankCanvas.getContext('2d',{willReadFrequently:true})
+    ctx.drawImage(video,0,0,16,9)
+    const d=ctx.getImageData(0,0,16,9).data
+    let minL=255,maxL=0
+    for(let i=0;i<d.length;i+=4){
+      const lum=(d[i]*299+d[i+1]*587+d[i+2]*114)/1000
+      if(lum<minL)minL=lum
+      if(lum>maxL)maxL=lum
+      if(maxL-minL>2)return false
+    }
+    return true
+  }catch{return false}
+}
 async function freshFrame(ticket,timeout=1600,initial=deliveredFrames($('video'))) {
   const v=$('video'),stream=liveStream
   const until=performance.now()+timeout
@@ -322,6 +382,7 @@ async function freshFrame(ticket,timeout=1600,initial=deliveredFrames($('video')
   return false
 }
 function cameraMessage(err) {
+  if(err.name==='CameraBlank')return 'The camera picture is blank. Check the lens cap, camera power, or HDMI input.'
   if(err.name==='CameraStalled')return 'The camera stopped sending pictures. Check the cable, then try again.'
   if(layout==='video'&&edit?.microphone)return 'Check the camera, default microphone and system permissions. The operator can also disable audio in Sharing.'
   if(err.name==='NotAllowedError')return 'Enable camera access for desktop apps in privacy settings.'
@@ -330,6 +391,7 @@ function cameraMessage(err) {
 }
 function cameraFailed(err) {
   stopCamera()
+  cameraFailStreak++
   call('report','Camera disconnected or unavailable: '+err.name)
   $('shutter').disabled=true
   $('failure').hidden=false;$('cameraError').textContent=cameraMessage(err)
@@ -337,7 +399,10 @@ function cameraFailed(err) {
   $('cameraStatus').hidden=true
   $('viewfinder').classList.add('error')
   captureButtons()
-  if(guest&&err.name!=='NotAllowedError')cameraRetry=setTimeout(()=>capture(retaking,true),12000)
+  if((guest||paidSession)&&err.name!=='NotAllowedError'){
+    const delay=Math.min(12000,3000*2**Math.min(cameraAttempts++,2))
+    cameraRetry=setTimeout(()=>capture(retaking,true),delay)
+  }
 }
 navigator.mediaDevices?.addEventListener('devicechange',()=>{
   if(page==='capture'&&!$('failure').hidden&&!sampleRun) {
@@ -394,23 +459,43 @@ async function capture(index,reconnect=false) {
   if(sampleRun)showSample(Math.max(0,index))
   else {
     try {
-      const stream=await openCamera(config.devices,layout==='video'&&edit.microphone)
+      const targetDevice=config.devices?await resolveCameraDevice(config.devices,config.deviceLabel):''
+      if(ticket!==runId)return
+      let stream
+      usingBackupCamera=false
+      try{
+        stream=await openCamera(targetDevice,layout==='video'&&edit.microphone)
+      }catch(primaryErr){
+        if(ticket!==runId||primaryErr.name==='NotAllowedError'||!config.backupDevices||config.backupDevices===config.devices)throw primaryErr
+        const backupId=await resolveCameraDevice(config.backupDevices,config.backupDeviceLabel)
+        if(ticket!==runId||backupId===targetDevice)throw primaryErr
+        stream=await openCamera(backupId,layout==='video'&&edit.microphone)
+        usingBackupCamera=true
+        call('report','camera-failover Switched to backup camera '+(config.backupDeviceLabel||backupId))
+        toast('Using backup camera — primary camera unavailable')
+      }
       if(ticket!==runId) {stream.getTracks().forEach(t=>t.stop());return}
       liveStream=stream
       for(const track of stream.getTracks())track.onended=()=>{if(ticket===runId)cameraFailed(new Error())}
       $('video').srcObject=stream
       const v=$('video')
-      let lastFrame=-1, lastDelivery=performance.now()
+      let lastFrame=-1, lastDelivery=performance.now(), stallTicks=0, blankTicks=0
       cameraWatch=setInterval(()=>{
         if(ticket!==runId)return
         const count=deliveredFrames(v)
-        if(usableFeed(v,stream)&&count>lastFrame)lastDelivery=performance.now()
+        if(usableFeed(v,stream)&&count>lastFrame){
+          lastDelivery=performance.now();stallTicks=0
+          blankTicks=isBlankFrame(v)?blankTicks+1:0
+        }else stallTicks++
         lastFrame=count
-        if(!stream.active||stream.getTracks().some(t=>t.readyState==='ended')||
-          performance.now()-lastDelivery>(busy?1600:6000))cameraFailed(stalledCamera())
+        if(!stream.active||stream.getTracks().some(t=>t.readyState==='ended'))return cameraFailed(stalledCamera())
+        if(blankTicks>=12)return cameraFailed(blankCamera())
+        if(stallTicks>=2&&performance.now()-lastDelivery>(busy?2600:6000))cameraFailed(stalledCamera())
       },250)
       await v.play()
       if(ticket!==runId||!await freshFrame(ticket,5000))return
+      cameraAttempts=0
+      cameraFailStreak=0
       $('cameraStatus').hidden=true
       captureButtons()
     } catch(e){if(ticket===runId)cameraFailed(e);return}
@@ -461,6 +546,7 @@ function take(n) {
   if(sampleRun)return demoShots[n]
   const video=$('video')
   if(!usableFeed(video,liveStream))throw stalledCamera()
+  if(isBlankFrame(video))throw blankCamera()
   const canvas=makeCanvas(video.videoWidth,video.videoHeight)
   const g=canvas.getContext('2d')
   if(edit.flip){g.translate(canvas.width,0);g.scale(-1,1)}
@@ -531,7 +617,7 @@ function refreshReview() {
   $('reviewColors').parentElement.hidden=!canEdit
   $('changeFrame').value=edit.frame
   $('changeDecor').value=edit.decoration
-  $('print').hidden=!canPrint()||(guest&&submitted)
+  $('print').hidden=!canPrint()||((guest||paidSession)&&submitted)
   const preferPrint=!$('print').hidden&&delivery==='print'&&!submitted
   for(const [id,primary] of [['print',preferPrint],['sharePhoto',!preferPrint]]){
     $(id).classList.toggle('primary',primary)
@@ -638,18 +724,25 @@ function isBoothPrinter(name) {
 }
 function preferredQueue(preference,choices){
   if(preference!=='auto')return preference
-  const matches=choices.filter(name=>/SELPHY CP1000/i.test(name))
+  const matches=choices.filter(name=>/SELPHY CP1\d00/i.test(name))
   return matches.length===1?matches[0]:''
 }
-async function printPreview(input,test=false) {
-  if(printing||openingPrint||$('printer').open||guest&&submitted||!test&&!canPrint())return
+async function printPreview(input,test=false,rescueTicket=null) {
+  if(printing||openingPrint||$('printer').open||(guest||paidSession)&&submitted||!test&&!rescueTicket&&!canPrint())return
   openingPrint=true
   const from=page,ticket=runId,source=test?draft:edit,detail=detailName
   try {
   testPrinting=test
-  const choices=await call('printers').catch(()=>[])
+  activeRescueTicket=rescueTicket?.ticketId||''
+  let choices
+  try{choices=await call('printers')}
+  catch{
+    if(ticket===runId&&page===from&&detail===detailName&&source===(test?draft:edit))
+      toast('Could not check the printer right now. Please try again in a moment.')
+    return
+  }
   if(ticket!==runId||page!==from||detail!==detailName||source!==(test?draft:edit)||
-    (test?!$('settings').open:!canPrint()||!!document.querySelector('dialog[open]')))return
+    (test||rescueTicket?!$('settings').open:!canPrint()||!!document.querySelector('dialog[open]')))return
   const printers=choices.filter(isBoothPrinter)
   const preferred=test?draft.pickPrinter:config.pickPrinter
   const auto=preferredQueue(preferred,printers)
@@ -660,11 +753,13 @@ async function printPreview(input,test=false) {
   makeSheet(input)
   fillSelect($('destination'),[['','System print dialog'],...printers.map(p=>[p,p])])
   $('destination').value=printers.includes(auto)?auto:''
-  $('copies').value=String(delivery==='print'?selectedCopies:1)
-  $('printTitle').textContent=test?'Test print':'Print preview'
+  $('copies').value=String(rescueTicket?rescueTicket.copies:delivery==='print'?selectedCopies:1)
+  $('printTitle').textContent=test?'Test print':rescueTicket?'Reprint · '+rescueTicket.ticketId:'Print preview'
   $('paperHint').textContent=(input.width<input.height?'Two matching strips. ':'One landscape photo. ')+'Use 4 × 6 inch paper in portrait orientation.'
-  $('printInfo').textContent=page==='review'&&!saved?'Printing saves this photo first.':''
+  $('printInfo').textContent=page==='review'&&!saved&&!rescueTicket?'Printing saves this photo first.':''
+  $('printRescueBox').hidden=true
   $('destination').onchange()
+  if(rescueTicket)$('copies').disabled=true
   $('destination').parentElement.hidden=guest
   $('printer').showModal()
   } finally {openingPrint=false}
@@ -680,28 +775,47 @@ $('print').onclick=()=>printPreview($('result'))
 $('reprint').onclick=()=>printPreview($('savedImage'))
 $('printer').oncancel=e=>{if(printing)e.preventDefault()}
 $('sendPrint').onclick=async()=>{
-  if(printing||!$('printer').open||guest&&submitted||!testPrinting&&!canPrint())return
+  if(printing||!$('printer').open||(guest||paidSession)&&submitted||!testPrinting&&!activeRescueTicket&&!canPrint())return
   printing=true
   const controls=all('#printer button,#printer select')
   controls.forEach(el=>el.disabled=true)
   try {
-    if(page==='review'&&!testPrinting)await saveCopy()
+    if(page==='review'&&!testPrinting&&!activeRescueTicket)await saveCopy()
     const printer=$('destination').value
     $('printInfo').textContent='Preparing print…'
-    if(!testPrinting&&!canPrint())return
-    const ok=await call('print',{printer,copies:printer?Number($('copies').value):1,test:testPrinting})
+    if(!testPrinting&&!activeRescueTicket&&!canPrint())return
+    const ok=await call('print',{printer,copies:printer?Number($('copies').value):1,test:testPrinting,rescueTicketId:activeRescueTicket||undefined})
+    const wasRescue=!!activeRescueTicket
+    activeRescueTicket=''
+    $('printRescueBox').hidden=true
     $('printer').close()
-    if(ok&&page==='review'&&guest){submitted=true;if(config.shareMode==='off')goHome();else refreshReview()}
+    if(ok&&page==='review'&&(guest||paidSession)){submitted=true;if(config.shareMode==='off')goHome();else refreshReview()}
+    if(ok&&wasRescue&&$('settings').open){refreshRescueCard();refreshBreakerHold()}
+    if(ok&&testPrinting&&$('settings').open)refreshBreakerHold()
     toast(ok?'Sent to printer':'Print canceled')
   } catch(error){
     const raw=String(error.message||error).replace(/^.*?Error: /,'')
-    const friendly=paidSession&&/too many sheets are waiting/i.test(raw)
+    const claim=/\[Claim code (R-[A-Z0-9]{4})\]/.exec(raw)?.[1]
+    const clean=raw.replace(/\s*\[Claim code R-[A-Z0-9]{4}\]/,'')
+    const friendly=paidSession&&/too many sheets are waiting/i.test(clean)
       ?'Printer is busy finishing the last order. Wait a moment and tap Print again — your payment is saved.'
-      :raw
+      :clean
     $('printInfo').textContent=(saved?'Photo saved. ':'')+friendly
-    if(!guest&&$('settings').open)refreshPrintHold()
+    if(claim){
+      $('printRescueCode').textContent=claim
+      const n=Number($('copies').value)||selectedCopies||1
+      $('printRescueCopies').textContent=n+' cop'+(n===1?'y':'ies')
+      $('printRescueBox').hidden=false
+      $('rescueQrBtn').hidden=config.shareMode==='off'
+    }
+    if(!guest&&$('settings').open){refreshPrintHold();refreshBreakerHold();refreshRescueCard()}
   }
   finally{controls.forEach(el=>el.disabled=false);printing=false;lastActive=Date.now()}
+}
+$('rescueQrBtn').onclick=()=>{
+  if(printing)return
+  $('printer').close()
+  if(page==='review'&&config.shareMode!=='off')offerDownload()
 }
 function dateLabel(name) {
   const d=name.slice(9,17),t=name.slice(18,24)
@@ -824,7 +938,7 @@ for (const event of ['pointerdown','keydown','input','wheel'])window.addEventLis
 function idleCheck() {
   if(pinDialog.open||operatorActive||$('payment').open||$('bypass').open)return
   const welcome=page==='home'&&!studio?.beforeCamera&&(!$('velvet').hidden||!$('poster').hidden||!delivery&&!['poster','velvet'].includes(config.artMode))
-  if(!guest||busy||printing||$('review').inert||$('motion').inert||welcome){
+  if(!guest||busy||printing||($('printer').open&&!$('printRescueBox').hidden)||$('review').inert||$('motion').inert||welcome){
     lastActive=Date.now();return
   }
   const left=config.idleSeconds-Math.floor((Date.now()-lastActive)/1000)

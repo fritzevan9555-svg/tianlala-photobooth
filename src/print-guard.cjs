@@ -51,7 +51,8 @@ class PrintGuard {
         try{send((ok,reason)=>resolve({ok,reason:String(reason||'')}))}
         catch{reject(Error(held))}
       })
-      const {ok,reason}=await within(job,printer?this.timeout:180000,'Printing timed out. '+held)
+      const waitMs=printer?this.timeout+Math.max(0,copies-1)*Math.round(this.timeout*0.25):180000
+      const {ok,reason}=await within(job,waitMs,'Printing timed out. '+held)
       if(!valid())throw Error(held)
       const canceled=/^print job cancel(l)?ed\.?$/i.test(reason)
       const invalid=/^invalid printer settings\.?$/i.test(reason)

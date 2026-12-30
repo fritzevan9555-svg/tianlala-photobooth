@@ -10,7 +10,7 @@ const command=String.raw`
 $ErrorActionPreference='Stop'
 $result=@{cameras=$null;page=$null}
 try {
-  $result.cameras=@(Get-CimInstance Win32_PnPEntity -Filter "PNPClass='Camera' OR Service='usbvideo'" |
+  $result.cameras=@(Get-CimInstance Win32_PnPEntity -OperationTimeoutSec 2 -Filter "PNPClass='Camera' OR Service='usbvideo'" |
     Where-Object { $_.Present } | Select-Object Name,Service,Status,ConfigManagerErrorCode)
 } catch {}
 $name=$env:FLASHBOX_QUEUE
@@ -64,6 +64,7 @@ function summarize(data,printer,queues,copies=1) {
 let running
 async function preflight(printer,copies=1) {
   if(typeof printer!=='string'||printer.length>512||printer.includes('\0'))throw Error('Invalid printer name.')
+  if(!process.env.SystemRoot)return summarize(null,printer,null,copies)
   const queues=printer?await queryPrinters(printer):null
   // Pass only an enumerated queue to the driver, as data, never as executable text.
   const name=queues?.queues?.some(q=>q.Name===printer)?printer:''
@@ -71,7 +72,7 @@ async function preflight(printer,copies=1) {
   const shell=path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
   const task=promisify(execFile)(shell,['-NoLogo','-NonInteractive','-NoProfile','-Command',command],{
     env:{...process.env,FLASHBOX_QUEUE:name},timeout:10000,windowsHide:true,encoding:'utf8',maxBuffer:1024*1024
-  }).then(({stdout})=>JSON.parse(stdout.trim())).catch(()=>null)
+  }).then(({stdout})=>JSON.parse(stdout.replace(/^\uFEFF/,'').trim())).catch(()=>null)
   running={name,task}
   try{return summarize(await task,printer,queues,copies)}
   finally{if(running?.task===task)running=null}

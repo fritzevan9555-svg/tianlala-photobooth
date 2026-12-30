@@ -3,7 +3,7 @@ const homeDefaults={brand:'TIANLALA',cta:'Click to Start',greeting:'Strike a',hi
 homeDefaults.skin='match'
 const defaults={...homeDefaults,eventName:'',dateOn:true,frame:29,border:35,curve:0,logo:null,overlays:{},devices:'',pickPrinter:'auto',delay:3,stripCount:3,flip:true,sounds:true,sampleMode:false,allowEdit:true,allowPrint:true}
 Object.assign(defaults,{idleSeconds:120,guest:false,shareMode:'online',adapter:'',ssid:'',duration:5,microphone:false})
-Object.assign(defaults,{templates:{},stickers:{},frameArt:true,cameraHeight:0})
+Object.assign(defaults,{templates:{},stickers:{},frameArt:true,cameraHeight:0,deviceLabel:'',backupDevices:'',backupDeviceLabel:''})
 applyTheme(defaults,defaults.frame)
 let config={...defaults}, draft, db, previewing=false, guest=false, demoShots=[], setupStream=null, setupTicket=0
 let loginEnabled=false
@@ -107,7 +107,7 @@ function fillFields() {
   swatches($('colors'),draft,()=>{$('ink').value=draft.ink;previewFrame()})
   previewFrame()
 }
-let cameraTimer,scanId=0,scanning=false
+let cameraTimer,scanId=0,scanning=false,rescanTimer
 function stopTest() {
   setupTicket++
   clearInterval(cameraTimer)
@@ -121,6 +121,7 @@ function stopTest() {
 function testFailed(ticket,message){
   if(ticket!==setupTicket)return
   stopTest()
+  call('report','Camera test failed: '+message)
   $('deviceMsg').classList.add('problem')
   $('deviceMsg').textContent=message
 }
@@ -134,6 +135,16 @@ function monitorTest(ticket,v,track) {
     const now=performance.now(),count=deliveredFrames(v)
     if(usableFeed(v,setupStream)&&count>frames)last=now
     if(now-last>5500)return testFailed(ticket,'Video stopped arriving. Check the USB connection or close other camera apps, then retry.')
+    if(track.muted){
+      $('deviceMsg').textContent='Camera signal muted — check privacy shutter, HDMI input, or cable.'
+      $('deviceMsg').classList.add('problem')
+      return
+    }
+    if(isBlankFrame(v)&&now-then>=1500){
+      $('deviceMsg').textContent='Picture looks blank — check lens cap, camera power, or HDMI input.'
+      $('deviceMsg').classList.add('problem')
+      return
+    }
     if(now-then<1500||!v.videoWidth)return
     const rate=Math.round(1000*(count-frames)/(now-then))
     const w=v.videoWidth,h=v.videoHeight
@@ -157,8 +168,15 @@ async function scan() {
   if(id!==scanId)return
   scanning=false
   fillSelect($('devices'),[['','System default camera'],...cams.map((c,i)=>[c.deviceId,c.label||'Camera '+(i+1)])])
-  if (draft.devices && !cams.some(d=>d.deviceId===draft.devices)) $('devices').add(new Option('Previous camera (unavailable)',draft.devices))
+  const matchedCam=draft.devices&&cams.find(d=>d.deviceId===draft.devices)
+  if (matchedCam) draft.deviceLabel=matchedCam.label||draft.deviceLabel||''
+  else if (draft.devices) $('devices').add(new Option('Previous camera (unavailable)',draft.devices))
   $('devices').value=draft.devices
+  fillSelect($('backupDevices'),[['','No backup camera'],...cams.map((c,i)=>[c.deviceId,c.label||'Camera '+(i+1)])])
+  const matchedBackup=draft.backupDevices&&cams.find(d=>d.deviceId===draft.backupDevices)
+  if (matchedBackup) draft.backupDeviceLabel=matchedBackup.label||draft.backupDeviceLabel||''
+  else if (draft.backupDevices) $('backupDevices').add(new Option('Previous backup camera (unavailable)',draft.backupDevices))
+  $('backupDevices').value=draft.backupDevices
   fillSelect($('pickPrinter'),[['auto','Auto · SELPHY or print dialog'],['','System print dialog'],...printers.map(n=>[n,n])])
   if(!['','auto',...printers].includes(draft.pickPrinter)) $('pickPrinter').add(new Option(draft.pickPrinter+' (unavailable)',draft.pickPrinter))
   $('pickPrinter').value=draft.pickPrinter
@@ -168,7 +186,7 @@ async function scan() {
 function activateTab(id) {
   if(id==='sharingTab')sharingSettings()
   if(id==='paymentsTab')paymentSettingsTab()
-  if(id==='cameraTab')refreshPrintHold()
+  if(id==='cameraTab'){refreshPrintHold();refreshBreakerHold();refreshRescueCard()}
   if(id!=='cameraTab')stopTest()
   else if(!scanning)updatePrinter()
   all('.panel').forEach(el=>el.hidden=id!==el.id)
@@ -189,6 +207,7 @@ function settings() {
   scan()
 }
 $('settings').onclose=()=>{
+  clearTimeout(rescanTimer)
   stopTest()
   if(operatorActive&&!previewing&&!$('settings').open)goHome()
 }
@@ -199,7 +218,16 @@ $('options').oninput=e=>{
   if(k==='digitalOnly')draft.allowPrint=!el.checked
   if (formIDs.includes(k)) {
     draft[k]=el.type==='checkbox'?el.checked:typeof defaults[k]==='number'?Number(el.value):el.value
-    if(k==='devices'||k==='cameraHeight')stopTest()
+    if(k==='devices'){
+      const opt=el.selectedOptions[0]?.text||''
+      draft.deviceLabel=el.value&&!opt.includes('(unavailable)')?opt:''
+      stopTest()
+    }
+    if(k==='backupDevices'){
+      const opt=el.selectedOptions[0]?.text||''
+      draft.backupDeviceLabel=el.value&&!opt.includes('(unavailable)')?opt:''
+    }
+    if(k==='cameraHeight')stopTest()
     if(k==='frame') {applyTheme(draft,Number(el.value));fillFields()}
     if(k==='flip')$('testFeed').style.transform=draft.flip?'scaleX(-1)':'none'
   }
@@ -251,7 +279,12 @@ $('endPreview').onclick=()=>{
   paintHome(config);$('settings').showModal()
 }
 $('resetHome').onclick=()=>{Object.assign(draft,homeDefaults);fillFields()}
-$('rescan').onclick=async()=>{stopTest();await scan()}
+$('rescan').onclick=async()=>{clearTimeout(rescanTimer);stopTest();await scan()}
+navigator.mediaDevices?.addEventListener('devicechange',()=>{
+  if(!draft||!$('settings').open||$('cameraTab').hidden||setupStream)return
+  clearTimeout(rescanTimer)
+  rescanTimer=setTimeout(()=>{if($('settings').open&&!$('cameraTab').hidden&&!setupStream)scan()},500)
+})
 $('testCamera').onclick=async()=>{
   if(setupStream||$('testCamera').textContent==='Stop test') {stopTest();return}
   const ticket=++setupTicket
@@ -259,7 +292,9 @@ $('testCamera').onclick=async()=>{
   $('deviceMsg').classList.remove('problem')
   $('deviceMsg').textContent='Opening camera…'
   try {
-    const stream=await openCamera(draft.devices,false,draft.cameraHeight)
+    const targetDevice=draft.devices?await resolveCameraDevice(draft.devices,draft.deviceLabel):''
+    if(ticket!==setupTicket)return
+    const stream=await openCamera(targetDevice,false,draft.cameraHeight)
     if(ticket!==setupTicket) {stream.getTracks().forEach(t=>t.stop());return}
     setupStream=stream
     const v=$('testFeed')
@@ -267,6 +302,7 @@ $('testCamera').onclick=async()=>{
     monitorTest(ticket,v,stream.getVideoTracks()[0])
     await v.play()
     if(ticket!==setupTicket)return
+    cameraFailStreak=0
     $('deviceMsg').textContent=stream.getVideoTracks()[0].label+' · Measuring video…'
     await scan()
   } catch(error) {testFailed(ticket,cameraMessage(error))}
@@ -436,7 +472,57 @@ $('foundModels').onchange=guide
 $('modelSearch').oninput=()=>searchModels()
 $('modelSearch').onkeydown=e=>{if(e.key==='Enter')e.preventDefault()}
 $('modelSite').onclick=()=>call('support',Number($('foundModels').value))
-const localKeys=['devices','cameraHeight','pickPrinter','guest','sampleMode','allowPrint','shareMode','adapter','ssid','microphone']
+async function refreshBreakerHold(){
+  try{
+    const status=await call('breakerStatus')
+    printBreaker=status&&typeof status==='object'?status:{tripped:false,reason:''}
+    $('breakerHold').hidden=!printBreaker.tripped
+    if(!printBreaker.tripped)return
+    $('breakerReason').textContent='Paused after 2 failed prints ('+(printBreaker.reason||'printer error')+'). Guests can still buy Digital only. Fix the printer and run a Test print, or resume manually.'
+    $('resetBreaker').onclick=async()=>{
+      $('resetBreaker').disabled=true
+      try{
+        await call('breakerReset')
+        printBreaker={tripped:false,reason:''}
+        $('breakerHold').hidden=true
+        toast('Print + QR resumed')
+      }catch(e){$('breakerReason').textContent=e.message.replace(/^.*?Error: /,'')}
+      finally{$('resetBreaker').disabled=false}
+    }
+  }catch{}
+}
+async function refreshRescueCard(){
+  try{
+    const allItems=await call('rescueList')
+    const open=(Array.isArray(allItems)?allItems:[]).filter(t=>t.status==='open')
+    $('rescueCard').hidden=!open.length
+    const host=$('rescueList')
+    host.replaceChildren()
+    for(const item of open){
+      const row=document.createElement('div');row.className='rescue-row'
+      const info=document.createElement('div')
+      const title=document.createElement('strong');title.textContent=item.ticketId+' · '+item.copies+' cop'+(item.copies===1?'y':'ies')
+      const sub=document.createElement('small');sub.textContent=new Date(item.createdAt||Date.now()).toLocaleString()+' · '+item.reason
+      info.append(title,sub)
+      const actions=document.createElement('div');actions.className='rescue-actions'
+      if(item.savedFile){
+        actions.append(button('Reprint',async()=>{
+          try{
+            const img=await decodeImage(await call('open',item.savedFile))
+            await printPreview(img,false,item)
+          }catch(e){showError(e)}
+        },'secondary'))
+      }
+      actions.append(button('Mark refunded',async()=>{
+        try{await call('rescueResolve',{ticketId:item.ticketId,status:'refunded'});await refreshRescueCard()}
+        catch(e){showError(e)}
+      },'plain'))
+      row.append(info,actions)
+      host.append(row)
+    }
+  }catch{}
+}
+const localKeys=['devices','deviceLabel','backupDevices','backupDeviceLabel','cameraHeight','pickPrinter','guest','sampleMode','allowPrint','shareMode','adapter','ssid','microphone']
 function designPayload(c) {
   const data=serialized(c)
   for (const key of localKeys)delete data[key]

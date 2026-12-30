@@ -111,8 +111,39 @@ async function pollPaymentOnce(ticket,ref){
 }
 
 async function openPaymentCheckout(kind,copies){
+  if(!config.sampleMode){
+    if(cameraFailStreak>=3){
+      toast('Camera is temporarily unavailable — please ask staff. No payment was taken.')
+      return
+    }
+    const devs=await navigator.mediaDevices?.enumerateDevices?.().catch(()=>[])
+    const cams=(devs||[]).filter(d=>d.kind==='videoinput'&&d.deviceId)
+    if(!cams.length){
+      toast('No camera detected — please ask staff. No payment was taken.')
+      return
+    }
+    if(config.devices){
+      const primary=await resolveCameraDevice(config.devices,config.deviceLabel)
+      const primaryOk=cams.some(c=>c.deviceId===primary)
+      let backupOk=false
+      if(!primaryOk&&config.backupDevices){
+        const backup=await resolveCameraDevice(config.backupDevices,config.backupDeviceLabel)
+        backupOk=cams.some(c=>c.deviceId===backup)
+      }
+      if(!primaryOk&&!backupOk){
+        toast('Camera is disconnected — please ask staff. No payment was taken.')
+        return
+      }
+    }
+  }
   if(kind==='print'){
-    const list=(await call('printers').catch(()=>[])).filter(isBoothPrinter)
+    let raw
+    try{raw=await call('printers')}
+    catch{
+      toast('Could not check the printer right now. Please try again in a moment.')
+      return
+    }
+    const list=raw.filter(isBoothPrinter)
     const target=preferredQueue(config.pickPrinter,list)
     if(!target){
       toast('Printing is unavailable right now. Choose Digital only or ask staff.')

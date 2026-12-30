@@ -280,6 +280,8 @@
                 <label>Which camera?<select id="devices"></select></label>
                 <label>Video quality<select id="cameraHeight"><option value="0">Highest available (Auto)</option><option value="2160">4K (2160p)</option><option value="1440">QHD (1440p)</option><option value="1080">Full HD (1080p)</option><option value="720">HD (720p)</option><option value="480">Standard (480p)</option></select></label>
               </div>
+              <label>Backup camera (optional)<select id="backupDevices"></select></label>
+              <p class="hint">Used automatically only if the main camera disconnects or stops responding.</p>
               <p class="hint" id="cameraHardware" role="status"></p>
               <video id="testFeed" muted playsinline hidden></video>
               <p id="deviceMsg" role="status" class="hint"></p>
@@ -289,6 +291,16 @@
               <p class="set-card-title">Needs attention</p>
               <p class="hint problem" id="holdReason" role="alert"></p>
               <div class="row"><button type="button" class="secondary" id="resolvePrint">Review interrupted print</button></div>
+            </div>
+            <div class="set-card warn" id="breakerHold" hidden>
+              <p class="set-card-title">Print + QR paused automatically</p>
+              <p class="hint problem" id="breakerReason" role="alert"></p>
+              <div class="row"><button type="button" class="secondary" id="resetBreaker">Resume Print + QR</button></div>
+            </div>
+            <div class="set-card warn" id="rescueCard" hidden>
+              <p class="set-card-title">Pending paid reprints</p>
+              <p class="hint">These paid orders did not finish printing. Reprint the exact saved photo or mark resolved after refunding.</p>
+              <div id="rescueList" class="rescue-list"></div>
             </div>
             <div class="set-card">
               <p class="set-card-title">Printer</p>
@@ -498,6 +510,11 @@
         <label id="quantity">Sheets<select id="copies"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
         <p id="paperHint" class="hint"></p>
         <p class="hint" id="printInfo" role="status"></p>
+      <div id="printRescueBox" class="rescue-box" hidden role="alert">
+        <strong>Your payment &amp; photos are safe!</strong>
+        <p>Show staff claim code <b id="printRescueCode"></b> (<span id="printRescueCopies"></span>).</p>
+        <div class="row"><button type="button" class="secondary" id="rescueQrBtn" data-icon="qr">Get digital photos (QR)</button></div>
+      </div>
       </div>
     </div>
     <div class="modal-foot"><button class="plain" data-close>Cancel</button><button class="primary" id="sendPrint" data-icon="print">Print</button></div>

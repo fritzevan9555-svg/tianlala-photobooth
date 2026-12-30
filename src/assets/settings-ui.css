@@ -282,3 +282,27 @@ label.set-toggle input[type=checkbox]:checked:before{transform:translateX(21px)}
 @media(prefers-reduced-motion:reduce){
   #settings .panel,#settings .set-nav button,#settings details.set-more>summary::after{animation:none!important;transition:none!important}
 }
+.rescue-box{
+  margin-top:12px;
+  padding:14px 16px;
+  border-radius:14px;
+  background:#fff4ed;
+  border:1.5px solid #e7b59a;
+  display:grid;
+  gap:8px;
+}
+.rescue-box b{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:1.05em;letter-spacing:.04em}
+.rescue-list{display:grid;gap:10px}
+.rescue-row{
+  display:grid;
+  grid-template-columns:1fr auto;
+  gap:8px 12px;
+  align-items:center;
+  padding:10px 12px;
+  border-radius:12px;
+  background:#fff;
+  border:1px solid #e7dfd4;
+}
+.rescue-row strong{font-size:14px}
+.rescue-row small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.rescue-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}

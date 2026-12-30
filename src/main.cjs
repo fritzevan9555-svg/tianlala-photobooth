@@ -11,6 +11,7 @@ const {log,logFile,within,queryPrinters,inspectPrinter,freeSpace}=require('./hea
 const catalog=require('./catalog.cjs')
 const {preflight,summarize}=require('./preflight.cjs')
 const {PrintGuard}=require('./print-guard.cjs')
+const {RescueStore}=require('./rescue.cjs')
 const albums=require('./album.cjs')
 const testing = process.argv.includes('--self-test')
 const mac=process.platform==='darwin'
@@ -43,13 +44,14 @@ const payments=new Payments({root:app.getPath('userData'),testing,safeStorage,do
 const access=testing&&!process.argv.includes('--test-operator')?null:new (require('./operator.cjs').Operator)(app.getPath('userData'))
 const restricted=()=>access?!access.authorized:guestMode
 const currentFiles=new Set()
-let mediaSession=0,digitalOnly=false
+let mediaSession=0,digitalOnly=false,lastSavedFile=''
 function resetMedia(blockPrint=false){
   digitalOnly=blockPrint
   access?.lock()
   mediaSession++
   downloads.cancel()
   currentFiles.clear()
+  lastSavedFile=''
 }
 const links = new Map(mac?[
   ['cameraSettings','x-apple.systempreferences:com.apple.preference.security?Privacy_Camera'],
@@ -61,6 +63,7 @@ const links = new Map(mac?[
 ])
 let win, keepAwake, guestMode=false
 const printGuard=new PrintGuard(app.getPath('userData'))
+const rescue=new RescueStore(app.getPath('userData'),{log})
 if (!testing && !app.requestSingleInstanceLock()) app.exit(0)
 app.on('second-instance',()=>{if(win&&!win.isDestroyed()){win.restore();win.show();win.focus()}})
 function guestSession(on) {
@@ -182,7 +185,7 @@ async function saveMedia(bytes,ext,thumb,album) {
     if (err.code !== 'EEXIST') await fs.unlink(dest + '.tmp').catch(()=>{})
     throw err
   }
-  if(sessionId===mediaSession)currentFiles.add(name)
+  if(sessionId===mediaSession){currentFiles.add(name);if(ext==='jpg')lastSavedFile=name}
   return name
 }
 const pendingLists=new WeakMap()
@@ -194,7 +197,8 @@ async function printers() {
     const task=wc.getPrintersAsync().finally(()=>pendingLists.delete(wc))
     pendingLists.set(wc,task)
   }
-  return (await within(pendingLists.get(wc),8000,'Printer list timed out.')).map(p=>p.name)
+  const list=await within(pendingLists.get(wc),8000,'Printer list timed out.')
+  return [...new Set((Array.isArray(list)?list:[]).map(p=>p?.name).filter(n=>typeof n==='string'&&n&&n.length<=512&&!n.includes('\0')))]
 }
 async function install() {
   if(mac)throw Error('Drag Flashbox from the disk image to Applications.')
@@ -232,11 +236,12 @@ async function install() {
   return 'Installed. Start Flashbox from your desktop shortcut.'
 }
 let printing = false
-async function printSheet({printer,copies,test}) {
+async function printSheet({printer,copies,test,rescueTicketId}) {
   if(digitalOnly&&!(test===true&&!restricted()))throw Error('Digital only. Printing is disabled for this session.')
   if (printing) throw Error('Another print is still in progress.')
   if(typeof printer!=='string'||printer.length>512||printer.includes('\0'))throw Error('Invalid printer name.')
   const paidEnforced=payments.enabled&&restricted()
+  const activePaid=payments.active&&!test&&(payments.active.source==='qris'||payments.active.source==='cash')&&payments.active.delivery==='print'?payments.active:null
   if(paidEnforced){
     if(!printer)throw Error('An operator must configure a printer first.')
     payments.authorizePrint(copies)
@@ -280,8 +285,33 @@ async function printSheet({printer,copies,test}) {
         done(ok,reason)
       })
     },current)
-    if(ok&&paidEnforced)await payments.recordPrinted(copies)
+    if(ok){
+      if(paidEnforced)await payments.recordPrinted(copies)
+      if(printer)await rescue.recordPrintOutcome(true,'')
+      if(rescueTicketId&&!restricted()){
+        await rescue.mark(rescueTicketId,'reprinted').catch(()=>{})
+      }
+    }
     return ok
+  } catch(err){
+    const msg=String(err?.message||err)
+    const transient=/too many sheets are waiting|session ended|still in progress/i.test(msg)
+    if(printer&&!test&&!transient){
+      await rescue.recordPrintOutcome(false,msg)
+    }
+    if(activePaid&&!transient&&activePaid.printedCopies===0){
+      try{
+        const ticket=await rescue.recordRescue({
+          referenceId:activePaid.referenceId,fluxpayId:activePaid.fluxpayId,
+          savedFile:lastSavedFile,copies:activePaid.copies||copies,
+          reason:msg,source:activePaid.source
+        })
+        if(!msg.includes(ticket.ticketId))throw Error(msg+' [Claim code '+ticket.ticketId+']')
+      }catch(wrapped){
+        if(String(wrapped?.message||'').includes('[Claim code '))throw wrapped
+      }
+    }
+    throw err
   } finally { printing = false }
 }
 async function resolvePrint(id) {
@@ -314,7 +344,7 @@ async function resolvePrint(id) {
 async function request(event, command, value) {
   if (event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame ||
       event.senderFrame.url !== pathToFileURL(index).href) throw Error('Unknown window.')
-  if(restricted() && ['install','support','list','open','thumb','folder','logs','guide','preflight','export','login','pair','shareStatus','unpair','testQR','autoConnect','pendingPrint','resolvePrint','payPair','payUnpair','paySetEnabled','payRecent','payTest','payBypass'].includes(command))
+  if(restricted() && ['install','support','list','open','thumb','folder','logs','guide','preflight','export','login','pair','shareStatus','unpair','testQR','autoConnect','pendingPrint','resolvePrint','rescueList','rescueResolve','breakerReset','payPair','payUnpair','paySetEnabled','payRecent','payTest','payBypass'].includes(command))
     throw Error('Exit guest mode to use this control.')
   switch (command) {
     case 'operator': {
@@ -337,7 +367,20 @@ async function request(event, command, value) {
       if(payments.enabled&&restricted())payments.authorizeFulfill()
       return saveClip(value)
     case 'resetMedia': resetMedia(value?.digitalOnly===true);return
-    case 'endSession': await payments.endSession(value?.reason||'reset');return
+    case 'endSession': {
+      const prev=payments.active
+      if(prev&&!prev.consumedAt&&prev.delivery==='print'&&prev.printedCopies===0&&(prev.source==='qris'||prev.source==='cash')&&lastSavedFile){
+        await rescue.recordRescue({referenceId:prev.referenceId,fluxpayId:prev.fluxpayId,savedFile:lastSavedFile,copies:prev.copies,reason:'Session ended before printing ('+(value?.reason||'reset')+')',source:prev.source}).catch(()=>{})
+      }
+      await payments.endSession(value?.reason||'reset')
+      return
+    }
+    case 'rescueList': return rescue.list()
+    case 'rescueResolve': return rescue.mark(value?.ticketId,value?.status)
+    case 'breakerStatus': return rescue.breaker()
+    case 'breakerReset':
+      if(await printGuard.pending())throw Error('Resolve the interrupted print job first before resuming Print + QR.')
+      return rescue.resetBreaker()
     case 'payInfo': return payments.info(value?.cached===true)
     case 'payTest': return payments.test()
     case 'paySetEnabled': return payments.setEnabled(value)
@@ -357,7 +400,11 @@ async function request(event, command, value) {
       return payments.info(true)
     }
     case 'payStart': {
+      await fs.mkdir(library,{recursive:true}).catch(()=>{})
+      const avail=await freeSpace(library).catch(()=>freeSpace(path.dirname(library))).catch(()=>null)
+      if(avail!==null&&avail<128*1024*1024)throw Error('Booth storage is nearly full. Please ask staff for help — no payment was taken.')
       if(value?.delivery==='print'){
+        if((await rescue.breaker()).tripped)throw Error('Print + QR is temporarily paused while staff checks the printer. Choose Digital only or ask staff.')
         if(digitalOnly)throw Error('Digital only. Printing is temporarily unavailable.')
         if(await printGuard.pending())throw Error('Printing is paused after an interrupted job. Ask staff to check the printer.')
         const targetPrinter=typeof value.printer==='string'?value.printer:''
@@ -525,6 +572,11 @@ app.whenReady().then(async () => {
   })
   win.on('responsive',()=>clearTimeout(stalled))
   win.webContents.on('render-process-gone',(_,details)=>{
+    const prev=payments.active
+    const saved=lastSavedFile
+    if(prev&&!prev.consumedAt&&prev.delivery==='print'&&prev.printedCopies===0&&(prev.source==='qris'||prev.source==='cash')&&saved){
+      rescue.recordRescue({referenceId:prev.referenceId,fluxpayId:prev.fluxpayId,savedFile:saved,copies:prev.copies,reason:'App restarted before printing',source:prev.source}).catch(()=>{})
+    }
     resetMedia()
     payments.endSession('crash').catch(()=>{})
     clearTimeout(stalled)
