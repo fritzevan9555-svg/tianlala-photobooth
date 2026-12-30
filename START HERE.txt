@@ -1,4 +1,4 @@
-TIANLALA PHOTOBOOTH  /  FLASHBOX 1.4.1
+TIANLALA PHOTOBOOTH  /  FLASHBOX 1.4.2
 Windows x64  •  Operator guide
 
 GET STARTED
@@ -168,9 +168,11 @@ out and let the queue clear before resuming. Resuming never sends a copy.
 Use Gallery for an operator reprint only if needed.
 
 Select the printer by name if you have multiple SELPHY queues. Direct prints
-require verified 4 × 6 or postcard paper. A paused or failed job, a job at
-least 10 minutes old or a full queue can block new submissions. If Windows
-returns a landscape page, Flashbox rotates the complete sheet to fit.
+require verified 4 × 6 or postcard paper. Unknown printer status, a paused
+or failed job, an active job at least 10 minutes old or a full queue can
+block new submissions. Completed jobs retained by Windows do not count
+toward the limit. If Windows returns a landscape page, Flashbox rotates
+the complete sheet to fit.
 
 DEVICE SETUP
 
@@ -191,7 +193,9 @@ Flashbox waits for new camera frames before enabling the shutter and taking
 each picture. After a disconnect, completed shots in the current strip or
 grid stay in memory. Reconnect the selected camera, then press Continue to
 take the missing shots. Cancel, leaving the session or the guest idle reset
-clears a partial sequence. A failed retake leaves the original photo intact.
+clears a partial sequence. When QR albums are enabled, each photo requires
+new video frames on both sides of the shutter. A failed retake keeps the
+original photo and its live clip together.
 
 Find a driver or setup guide searches 270 camera and 3,308 printer references.
 Filter by device type and brand or enter part of a model number. Each result

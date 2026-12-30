@@ -9,10 +9,18 @@ const {Downloads}=require('./sharing.cjs')
 const {GIFEncoder,quantize,applyPalette}=require('./vendor/gifenc.cjs')
 const {log,logFile,within,queryPrinters,inspectPrinter,freeSpace}=require('./health.cjs')
 const catalog=require('./catalog.cjs')
-const {preflight}=require('./preflight.cjs')
+const {preflight,summarize}=require('./preflight.cjs')
 const {PrintGuard}=require('./print-guard.cjs')
 const albums=require('./album.cjs')
 const testing = process.argv.includes('--self-test')
+// Keep automated tests independent of this PC's installed devices. The
+// renderer still uses the same settings, queue and print preview controls.
+const simulated=testing?{
+  queues:[{Name:'Simulated SELPHY CP1000',DriverName:'Simulated photo printer',PortName:'USB001',JobCount:0,Status:0}],
+  cp1000:true,cameras:[{Name:'Simulated camera',Service:'usbvideo',Status:'OK'}],
+  page:{width:394,height:583,landscape:false,color:true,supportsColor:true}
+}:null
+const readQueues=name=>testing?simulated:queryPrinters(name)
 const testDir = path.resolve('tests/results')
 if (testing) {
   app.setPath('userData', path.join(testDir, 'profile'))
@@ -176,8 +184,16 @@ async function saveMedia(bytes,ext,thumb,album) {
   if(sessionId===mediaSession)currentFiles.add(name)
   return name
 }
+const pendingLists=new WeakMap()
 async function printers() {
-  return (await within(win.webContents.getPrintersAsync(),8000,'Windows printer list timed out.')).map(p=>p.name)
+  const wc=win.webContents
+  // Timing out the UI does not cancel Windows driver enumeration. Keep a
+  // single outstanding native request per window until Windows answers.
+  if(!pendingLists.has(wc)){
+    const task=wc.getPrintersAsync().finally(()=>pendingLists.delete(wc))
+    pendingLists.set(wc,task)
+  }
+  return (await within(pendingLists.get(wc),8000,'Windows printer list timed out.')).map(p=>p.name)
 }
 async function install() {
   const raw = require('original-fs').promises
@@ -228,7 +244,7 @@ async function printSheet({printer,copies}) {
       const {printError}=await preflight(printer,copies)
       if(printError)throw Error(printError)
       // The driver can take seconds to respond. Check the queue again at handoff.
-      const check=inspectPrinter(await queryPrinters(),printer,copies)
+      const check=inspectPrinter(await queryPrinters(printer),printer,copies)
       if (check.error) throw Error(check.error)
     }
     if(!current())throw Error('The print session ended.')
@@ -265,7 +281,7 @@ async function resolvePrint(id) {
   }
   if(guestMode||printing)throw Error('Exit guest mode and wait for printing to finish.')
   await printGuard.resolve(id,async name=>{
-    const data=await queryPrinters()
+    const data=await readQueues(name)
     if(!Array.isArray(data?.queues))throw Error('Windows could not check the print queue.')
     const queue=data.queues.find(p=>p.Name===name)
     // A removed queue may no longer exist after replacing a printer.
@@ -337,8 +353,8 @@ async function request(event, command, value) {
     case 'pendingPrint':return printGuard.pending()
     case 'resolvePrint':return resolvePrint(value)
     case 'guide': return catalog.map(({model,help,type,brand,route,source})=>({model,help,type,brand,route,source}))
-    case 'preflight': return preflight(value)
-    case 'check': return inspectPrinter(await queryPrinters(),value)
+    case 'preflight': return testing?summarize(simulated,value,simulated):preflight(value)
+    case 'check': return inspectPrinter(await readQueues(value),value)
     case 'export': {
       if (typeof value!=='string'||Buffer.byteLength(value)>48*1024*1024) throw Error('Use smaller artwork before exporting.')
       const file=testing?path.join(testDir,'design.flashbox'):
@@ -381,6 +397,7 @@ app.whenReady().then(async () => {
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,
       backgroundThrottling:!testing, devTools:testing, offscreen:testing}
   })
+  if(testing)win.webContents.getPrintersAsync=async()=>simulated.queues.map(q=>({name:q.Name}))
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
   win.webContents.on('will-navigate', e=>e.preventDefault())
   win.webContents.on('will-attach-webview',e=>e.preventDefault())

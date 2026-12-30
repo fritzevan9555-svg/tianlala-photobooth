@@ -64,7 +64,7 @@ function summarize(data,printer,queues,copies=1) {
 let running
 async function preflight(printer,copies=1) {
   if(typeof printer!=='string'||printer.length>512||printer.includes('\0'))throw Error('Invalid printer name.')
-  const queues=printer?await queryPrinters():null
+  const queues=printer?await queryPrinters(printer):null
   // Pass only an enumerated queue to the driver, as data, never as executable text.
   const name=queues?.queues?.some(q=>q.Name===printer)?printer:''
   if(running?.name===name)return summarize(await running.task,printer,queues,copies)

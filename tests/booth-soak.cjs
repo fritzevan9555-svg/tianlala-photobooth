@@ -5,9 +5,14 @@ const {_electron}=require('playwright-core')
 const assert=require('node:assert/strict')
 const path=require('node:path')
 const fs=require('node:fs/promises')
+const {unpack}=require('../src/album.cjs')
 const cycles=Number(process.env.FLASHBOX_SOAK_CYCLES||100)
+const qrEvery=Number(process.env.FLASHBOX_SOAK_QR_EVERY||0)
+const hours=Number(process.env.FLASHBOX_SOAK_HOURS||0)
 async function soak(){
   assert(Number.isSafeInteger(cycles)&&cycles>0)
+  assert(Number.isSafeInteger(qrEvery)&&qrEvery>=0)
+  assert(Number.isFinite(hours)&&hours>=0&&hours<=168&&(!hours||cycles>=2))
   await fs.mkdir('tests/results',{recursive:true})
   const cwd=await fs.mkdtemp(path.resolve('tests/results/soak-'))
   const output=path.join(cwd,'tests/results')
@@ -33,17 +38,32 @@ async function soak(){
       goHome()
     })
     const started=Date.now()
-    let shots=0,previous=''
+    let shots=0,previous='',albums=0,livePhotos=0
+    const timeline=[]
+    const interval=hours*3600000/Math.max(1,cycles-1)
+    console.log('Proof directory',cwd)
+    const checkpoint=async sessions=>{
+      const metrics=await app.evaluate(({app})=>app.getAppMetrics().map(p=>p.memory.workingSetSize))
+      timeline.push({sessions,seconds:(Date.now()-started)/1000,processes:metrics.length,
+        workingSetMiB:Math.round(metrics.reduce((a,b)=>a+b,0)/1024)})
+      await fs.writeFile(path.join(cwd,'progress.json'),JSON.stringify({cycles,hours,qrEvery,sessions,shots,albums,livePhotos,timeline,errors},null,2))
+    }
+    await checkpoint(0)
     for(let i=0;i<cycles;i++){
+      const pause=started+i*interval-Date.now()
+      if(pause>0)await new Promise(resolve=>setTimeout(resolve,pause))
       const kind=['strip','single','grid','strip'][i%4]
       const count=[3,1,4,4][i%4]
-      await w.evaluate(({kind,count})=>{
+      const qr=qrEvery>0&&i%qrEvery===0
+      await w.evaluate(({kind,count,qr})=>{
         if(page!=='home'||liveStream||saved||photos.length||$('printer').open)throw Error('Session did not clear')
+        config.shareMode=qr?'local':'off'
+        config.delay=qr?1:0
         config.stripCount=count===4?4:3
         choose(kind);start()
-      },{kind,count})
+      },{kind,count,qr})
       await w.waitForFunction(()=>!$('shutter').disabled||!$('failure').hidden)
-      const result=await w.evaluate(async()=>{
+      const result=await w.evaluate(async qr=>{
         const tracks=liveStream?.getTracks()
         if(!tracks||!/fake_device/.test(tracks[0].label))throw Error('Synthetic input unavailable')
         await $('shutter').onclick()
@@ -52,10 +72,28 @@ async function soak(){
         await printPreview($('result'))
         if(!$('printer').open||$('destination').value!=='Flashbox Test Queue')throw Error('Unexpected print target')
         await Promise.all([$('sendPrint').onclick(),$('sendPrint').onclick()])
-        return {captured,done:page==='home'&&!printing&&!$('printer').open,reason:$('printInfo').textContent}
-      })
+        const name=saved
+        if(qr&&page==='review'&&submitted&&saved&&!$('printer').open){
+          if(!$('print').hidden)throw Error('Print remained enabled after submission')
+          await $('save').onclick()
+        }
+        return {captured,name,done:page==='home'&&!printing&&!$('printer').open,reason:$('printInfo').textContent}
+      },qr)
       assert.equal(result.captured,count)
       assert(result.done,result.reason)
+      if(qr){
+        const base=path.join(output,'Flashbox')
+        const files=unpack(await fs.readFile(path.join(base,'.albums',result.name+'.zip')))
+        assert(files['Booth.jpg'].equals(await fs.readFile(path.join(base,result.name))))
+        assert.equal(Object.keys(files).length,2+2*count)
+        assert((files['Video.mp4']||files['Video.webm'])?.length>1000)
+        for(let j=1;j<=count;j++){
+          assert(files['Photo-0'+j+'.jpg']?.length>1000)
+          assert.equal(files['Live-0'+j+'.gif']?.subarray(0,3).toString(),'GIF')
+        }
+        albums++
+        livePhotos+=count
+      }
       const pdf=path.join(output,'sheet.pdf')
       const data=await fs.readFile(pdf,'latin1')
       assert.equal((data.match(/\/Type\s*\/Page\b/g)||[]).length,1)
@@ -64,14 +102,17 @@ async function soak(){
       previous=data
       await fs.unlink(pdf)
       shots+=count
+      assert.deepEqual(errors,[])
+      if((i+1)%25===0||i+1===cycles||interval>=10000)await checkpoint(i+1)
       if((i+1)%25===0)console.log('Sessions',i+1,'frames',shots,'seconds',Math.round((Date.now()-started)/1000))
     }
     const originals=(await fs.readdir(path.join(output,'Flashbox'))).filter(n=>n.endsWith('.jpg'))
     assert.equal(originals.length,cycles)
     assert.deepEqual(errors,[])
     const log=await fs.readFile(path.join(output,'profile','operations.log'),'utf8')
-    assert.doesNotMatch(log,/failed print|renderer-stopped|Camera disconnected/)
-    const report={sessions:cycles,shots,onePageProofs:cycles,originals:originals.length,seconds:(Date.now()-started)/1000,errors}
+    assert.doesNotMatch(log,/failed print|renderer-stopped|Camera disconnected|album-unavailable/)
+    const report={sessions:cycles,shots,onePageProofs:cycles,originals:originals.length,albums,livePhotos,seconds:(Date.now()-started)/1000,errors}
+    assert(report.seconds>=hours*3600)
     await fs.writeFile(path.join(cwd,'report.json'),JSON.stringify(report,null,2))
     console.log('PASS',report)
   }finally{await app.close()}

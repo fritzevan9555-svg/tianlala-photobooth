@@ -36,13 +36,26 @@ test('Windows job query catches numeric fault flags and preserves simultaneous q
   const real=cp.execFile,execute=promisify(real)
   const fixtures=String.raw`
 function Get-Printer {
+  [pscustomobject]@{Name='NoPrinterStatus';DriverName='Test';JobCount=0;PortName='USB010';PrinterStatus=$null}
   foreach ($n in @('Failed','New','Old','Combined','Unknown')) {
     [pscustomobject]@{Name=$n;DriverName='Test';JobCount=1;PortName='USB010';PrinterStatus=0}
+  }
+  foreach ($n in @('History','Mixed','Broken','ArchivedFault','NoStatus')) {
+    [pscustomobject]@{Name=$n;DriverName='Test';JobCount=9;PortName='USB011';PrinterStatus=0}
   }
 }
 function Get-CimInstance {}
 function Get-PrintJob {
   param([string]$PrinterName)
+  if($PrinterName -eq 'Broken'){throw 'Simulated broken queue'}
+  if($PrinterName -in @('History','Mixed','ArchivedFault','NoStatus')){
+    foreach($status in @(128,'Printed, Retained',4096,12288,'Complete','Deleted',256,8320)){
+      [pscustomobject]@{JobStatus=$status;SubmittedTime=(Get-Date).AddHours(-1)}
+    }
+    $final=@{History=128;Mixed='Printing';ArchivedFault=8322;NoStatus=$null}
+    [pscustomobject]@{JobStatus=$final[$PrinterName];SubmittedTime=Get-Date}
+    return
+  }
   $bits=@{Failed=2;New=16;Old=8;Combined=80;Unknown=65536}
   $age=if($PrinterName -eq 'Old'){700}else{5}
   [pscustomobject]@{JobStatus=$bits[$PrinterName];SubmittedTime=(Get-Date).AddSeconds(-$age)}
@@ -57,10 +70,19 @@ function Get-PrintJob {
     return execute(exe,[...args.slice(0,-1),fixtures+args.at(-1)],options)
   }
   delete require.cache[require.resolve('../src/health.cjs')]
-  const data=await require('../src/health.cjs').queryPrinters()
-  assert.equal(data?.queues.length,5)
+  const {queryPrinters}=require('../src/health.cjs')
+  const data=await queryPrinters()
+  assert.equal(data?.queues.length,11)
+  assert.ok(inspectPrinter(data,'NoPrinterStatus').error,'a missing status must not be coerced to Ready')
   assert.equal(inspectPrinter(data,'New').jobs,1)
   for(const n of ['Failed','Old','Combined','Unknown'])assert.ok(inspectPrinter(data,n).error,n)
+  for(const n of ['Broken','ArchivedFault','NoStatus'])assert.ok(inspectPrinter(data,n).error,n)
+  assert.equal(inspectPrinter(data,'History').jobs,0,'archived prints must not jam a healthy queue')
+  assert.equal(inspectPrinter(data,'Mixed').jobs,1,'only the current job should count')
+  const [left,right,repeat]=await Promise.all(['History','Mixed','Mixed'].map(n=>queryPrinters(n)))
+  assert.deepEqual(left.queues.map(q=>q.Name),['History'])
+  assert.deepEqual(right.queues.map(q=>q.Name),['Mixed'])
+  assert.equal(right,repeat)
 })
 test('spool file ports and virtual drivers are excluded regardless of their friendly name',()=>{
   for(const changes of [{PortName:'FILE:'},{PortName:'PORTPROMPT:'},{DriverName:'Microsoft Print To PDF'}]){

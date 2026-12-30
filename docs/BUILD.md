@@ -37,9 +37,20 @@ foreach ($suite in 'booth','editor','themes','frame-proof','devices','rollout','
 node tests/reliability.cjs --fast
 ~~~
 
-The device checks can query Windows drivers and printer defaults. Capture tests use simulated input and print proofs. The rollout test installs a copy and a shortcut inside its own test directory. The cloud tests use Miniflare. For timed countdowns, drop `--fast`. Set `FLASHBOX_CYCLES` to change the number of sessions.
+The packaged `--self-test` mode uses Chromium's synthetic camera, a simulated printer list, simulated paper settings and PDF output. The direct print tests run the production handler with substitute Windows and Electron responses. The rollout test installs a copy and a shortcut inside its own test directory. The cloud tests use Miniflare. For timed countdowns, drop `--fast`. Set `FLASHBOX_CYCLES` to change the number of sessions.
 
 **Camera and printer checks.** The orientation test needs Poppler's `pdftoppm` on PATH. It measures image coverage and rotation on portrait and landscape PDFs for two paper sizes. The accelerated soak uses Chromium's synthetic camera, a simulated queue and one PDF per session. It attempts a second simultaneous print and checks that the camera tracks close and the app returns home. Set `FLASHBOX_SOAK_CYCLES` to change the default 100 sessions. It leaves synthetic JPEGs and a report under `tests/results/soak-*`. Monitor disk space on longer runs.
+
+Set `FLASHBOX_SOAK_QR_EVERY` to a positive interval to include a local album in the first session and then once per interval. The test checks each matching JPEG, individual photo, GIF and video without publishing an album. `FLASHBOX_SOAK_HOURS` spreads the same sessions across elapsed time. Each run writes process counts, working set samples and progress to `progress.json` and writes `report.json` only after all checks pass.
+
+For an optional 24-hour simulation on a dedicated test PC, keep Windows awake and the terminal open. This example covers 500 sessions and 13 albums. It leaves the real hardware idle. The simulated run cannot measure physical camera stability, ribbon use or paper handling.
+
+~~~powershell
+$env:FLASHBOX_SOAK_CYCLES = '500'
+$env:FLASHBOX_SOAK_QR_EVERY = '41'
+$env:FLASHBOX_SOAK_HOURS = '24'
+node tests/booth-soak.cjs
+~~~
 
 The print recovery test simulates a missing callback, a restart with an outstanding job, late responses and a stuck guest screen. In production, `pending-print.json` in the Windows profile stores the pending job details without photo data. Resolve a hold from **Settings → Devices** after inspecting the output and queue. The app never replays a job from that file.
 

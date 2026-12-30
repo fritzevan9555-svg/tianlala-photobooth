@@ -88,12 +88,15 @@ function liveFrame(source,mirror=false,scale=1){
   return canvas.toDataURL('image/jpeg',.86)
 }
 async function sampleLiveFrames(frames,first,last,ticket){
-  const startAt=performance.now()
+  const startAt=performance.now(),feed=$('video')
+  let previous=deliveredFrames(feed)
   for(let i=first;i<=last;i++){
     await wait(Math.max(0,startAt+i*frameMs-performance.now()))
     if(ticket!==runId)return
-    const feed=$('video')
-    if(!liveStream?.active||liveStream.getVideoTracks()[0]?.muted||feed.readyState<2||!feed.videoWidth)throw Error('Camera stopped')
+    // Count delivery since the previous sample. Slow cameras can catch up
+    // without duplicating a stale frame or borrowing a later guest's video.
+    if(!await freshFrame(ticket,1600,previous)||ticket!==runId)return
+    previous=deliveredFrames(feed)
     frames.push(liveFrame(feed,edit.flip))
   }
 }

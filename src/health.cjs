@@ -22,11 +22,28 @@ function within(task,ms,message) {
 const query=String.raw`
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
 $ErrorActionPreference="Stop"
-$q=@(Get-Printer | Select-Object Name,DriverName,JobCount,PortName,@{Name="Status";Expression={[int]$_.PrinterStatus}})
+# Retained history is common on unattended kiosks. Ignore only unambiguous
+# terminal status combinations. A fault, active or unknown flag always wins.
+function IsFinishedJob($status) {
+  $s=$status.ToString()
+  if ($s -match '^\d+$') {
+    $flags=[long]$s
+    $done=128 -bor 256 -bor 4096
+    return (($flags -band $done) -ne 0 -and ($flags -band (-bnot ($done -bor 8192))) -eq 0)
+  }
+  $parts=$s -split '\s*,\s*'
+  return (($parts -match '^(Printed|Deleted|Complete)$').Count -gt 0 -and
+          ($parts -notmatch '^(Printed|Deleted|Complete|Retained)$').Count -eq 0)
+}
+$q=@(Get-Printer | Where-Object { !$env:FLASHBOX_QUEUE -or $_.Name -eq $env:FLASHBOX_QUEUE } |
+  Select-Object Name,DriverName,JobCount,PortName,@{Name="Status";Expression={
+    if (![string]::IsNullOrWhiteSpace($_.PrinterStatus)) { [int]$_.PrinterStatus }
+  }})
 foreach($p in $q) {
-  if ($p.JobCount -gt 0 -and $p.JobCount -lt 5) {
+  if ($p.JobCount -gt 0) {
     try {
-      $jobs=@(Get-PrintJob -PrinterName $p.Name -ErrorAction Stop)
+      $jobs=@(Get-PrintJob -PrinterName $p.Name -ErrorAction Stop |
+        Where-Object { -not (IsFinishedJob $_.JobStatus) } | Select-Object -First 5)
       $p | Add-Member -NotePropertyName JobStates -NotePropertyValue @($jobs | ForEach-Object { $_.JobStatus.ToString() })
       $p.JobCount=$jobs.Count
       $oldest=($jobs | Sort-Object SubmittedTime | Select-Object -First 1).SubmittedTime
@@ -46,16 +63,18 @@ if ($q.Name -match "SELPHY CP1000" -or $q.DriverName -match "SELPHY CP1000") {
 }
 ConvertTo-Json -Depth 5 -Compress -InputObject @{queues=$q;cp1000=$cp}
 `
-let checking
-async function queryPrinters() {
-  if(checking)return checking
-  checking=promisify(execFile)(path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe'),
+const checking=new Map()
+async function queryPrinters(printer='') {
+  if(typeof printer!=='string'||printer.length>512||printer.includes('\0'))return null
+  if(checking.has(printer))return checking.get(printer)
+  const task=promisify(execFile)(path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe'),
     ['-NoLogo','-NonInteractive','-NoProfile','-Command',query],
-    {timeout:7500,windowsHide:true,encoding:'utf8',maxBuffer:1024*1024})
+    {env:{...process.env,FLASHBOX_QUEUE:printer},timeout:7500,windowsHide:true,encoding:'utf8',maxBuffer:1024*1024})
     .then(({stdout})=>JSON.parse(stdout.trim()))
     .catch(err=>{log('printer-check-unavailable',err.code);return null})
-    .finally(()=>{checking=null})
-  return checking
+    .finally(()=>checking.delete(printer))
+  checking.set(printer,task)
+  return task
 }
 function inspectPrinter(data,printer,copies=1) {
   const unknown={error:'Windows could not verify the printer. Check its queue or use the Windows print dialog.'}

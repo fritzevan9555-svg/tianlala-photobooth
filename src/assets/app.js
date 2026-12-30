@@ -179,8 +179,8 @@ function usableFeed(v,stream) {
 function stalledCamera(){
   return new DOMException('No fresh camera frame','CameraStalled')
 }
-async function freshFrame(ticket,timeout=1600) {
-  const v=$('video'),stream=liveStream,initial=deliveredFrames(v)
+async function freshFrame(ticket,timeout=1600,initial=deliveredFrames($('video'))) {
+  const v=$('video'),stream=liveStream
   const until=performance.now()+timeout
   while(ticket===runId){
     if(!stream?.active||performance.now()>=until)throw stalledCamera()

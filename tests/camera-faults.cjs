@@ -11,6 +11,9 @@ before(async()=>{
   await fs.mkdir('tests/results',{recursive:true})
   const cwd=await fs.mkdtemp(path.resolve('tests/results/camera-'))
   app=await _electron.launch({executablePath:path.resolve(process.env.FLASHBOX_EXE||'Flashbox/Flashbox.exe'),args:['--self-test'],cwd,timeout:20000})
+  await app.evaluate(({app})=>{
+    if(!app.commandLine.hasSwitch('self-test')||!app.commandLine.hasSwitch('use-fake-device-for-media-stream'))throw Error('Synthetic camera required')
+  })
   w=await app.firstWindow()
   w.setDefaultTimeout(13000)
   w.on('pageerror',e=>errors.push(e.message))
@@ -37,6 +40,7 @@ afterEach(async()=>w.evaluate(()=>{
   delete $('video').getVideoPlaybackQuality
   delete $('video').currentTime
   delete navigator.mediaDevices.getUserMedia
+  if(window.originalTake){take=window.originalTake;delete window.originalTake}
 }))
 async function open(layout='single'){
   await w.evaluate(kind=>{choose(kind);start()},layout)
@@ -65,6 +69,39 @@ test('a frozen GIF recording cannot be offered as a finished clip',async()=>{
     return [page,!!clip,!!liveStream,$('failure').hidden]
   })
   assert.deepEqual(state,['capture',false,false,false])
+})
+test('a freeze just after the shutter cannot produce a successful QR burst',async()=>{
+  await w.evaluate(()=>{config.shareMode='local'})
+  await open()
+  const state=await w.evaluate(async()=>{
+    window.originalTake=take
+    take=n=>{const still=originalTake(n);freezeFeed();return still}
+    await $('shutter').onclick()
+    return [page,photos.length,$('failure').hidden,!!liveStream,busy]
+  })
+  assert.deepEqual(state,['capture',0,false,false,false])
+})
+test('QR retake keeps the approved photo and its motion together through a disconnect',async()=>{
+  await w.evaluate(()=>{config.shareMode='local'})
+  await open()
+  await w.evaluate(async()=>{
+    await $('shutter').onclick()
+    window.firstStill=photos[0]
+    window.firstBurst=liveShots.get(firstStill)
+    await capture(0)
+    window.originalTake=take
+    take=n=>{const still=originalTake(n);liveStream.getVideoTracks()[0].stop();return still}
+    await $('shutter').onclick()
+    take=originalTake
+  })
+  assert(await w.evaluate(()=>firstBurst?.length===liveCount&&page==='capture'&&!liveStream&&photos[0]===firstStill&&liveShots.get(photos[0])===firstBurst))
+  await w.evaluate(()=>navigator.mediaDevices.dispatchEvent(new Event('devicechange')))
+  await w.waitForFunction(()=>liveStream&&!$('shutter').disabled)
+  assert(await w.evaluate(async()=>{
+    await $('shutter').onclick()
+    const burst=liveShots.get(photos[0])
+    return page==='review'&&photos[0]!==firstStill&&burst!==firstBurst&&burst?.length===liveCount&&new Set(burst).size>1&&!liveStream
+  }))
 })
 test('dead video tracks interrupt the countdown even when the ended event is lost',async()=>{
   await open()

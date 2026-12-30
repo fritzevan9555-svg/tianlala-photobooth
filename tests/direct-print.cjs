@@ -9,7 +9,7 @@ const fs=require('node:fs/promises')
 const {pathToFileURL}=require('node:url')
 const {createRequire}=require('node:module')
 
-async function booth(){
+async function booth(selfTest=false){
   await fs.mkdir('tests/results',{recursive:true})
   const root=await fs.mkdtemp(path.resolve('tests/results/dispatch-'))
   const src=path.resolve(process.env.FLASHBOX_TEST_SOURCE||'src')
@@ -21,12 +21,12 @@ async function booth(){
   const noop=()=>{}
   const frame={url:pathToFileURL(path.join(src,'assets/index.html')).href}
   const wc={mainFrame:frame,setWindowOpenHandler:noop,on:noop,
-    getPrintersAsync:async()=>system.listed?[{name}]:[],
+    getPrintersAsync:async()=>system.enumerate?system.enumerate():system.listed?[{name}]:[],
     print:(options,done)=>{system.requests.push(options);system.reply(done)}
   }
   let invoke
   const electron={
-    app:{getPath:()=>root,on:noop,setAppUserModelId:noop,getVersion:()=>'',requestSingleInstanceLock:()=>true,whenReady:()=>Promise.resolve()},
+    app:{getPath:()=>root,setPath:noop,commandLine:{appendSwitch:noop},on:noop,setAppUserModelId:noop,getVersion:()=>'',requestSingleInstanceLock:()=>true,whenReady:()=>Promise.resolve()},
     Menu:{setApplicationMenu:noop},ipcMain:{handle:(channel,handler)=>{invoke=handler}},
     session:{defaultSession:{setPermissionCheckHandler:noop,setPermissionRequestHandler:noop,webRequest:{onBeforeRequest:noop}}},
     screen:{getPrimaryDisplay:()=>({workAreaSize:{width:1280,height:720}})},
@@ -37,8 +37,10 @@ async function booth(){
     if(id==='electron')return electron
     if(id==='node:fs')return {existsSync:()=>false}
     if(id==='./sharing.cjs')return {Downloads:class{cancel(){}}}
-    if(id==='./health.cjs')return {...load(id),log:noop,queryPrinters:async()=>({queues:[system.queue]})}
-    if(id==='./preflight.cjs')return {preflight:async(q,copies)=>{
+    if(id==='./health.cjs')return {...load(id),log:noop,
+      within:(task,ms,message)=>load(id).within(task,system.timeout??ms,message),
+      queryPrinters:async q=>{system.lastCheck=q;return {queues:[system.queue]}}}
+    if(id==='./preflight.cjs')return {...load(id),preflight:async(q,copies)=>{
       const report=load(id).summarize({page:system.page},q,{queues:[system.queue]},copies)
       if(system.afterCheck)await system.afterCheck()
       return report
@@ -46,7 +48,7 @@ async function booth(){
     return load(id)
   }
   vm.runInNewContext(await fs.readFile(path.join(src,'main.cjs'),'utf8'),{
-    require:fixture,__dirname:src,process:{argv:[],env:{LOCALAPPDATA:root},execPath:path.join(root,'booth.exe')},
+    require:fixture,__dirname:src,process:{argv:selfTest?['--self-test']:[],env:{LOCALAPPDATA:root},execPath:path.join(root,'booth.exe')},
     console,Buffer,setTimeout,clearTimeout,setImmediate
   },{filename:'main.cjs'})
   await new Promise(resolve=>setImmediate(resolve))
@@ -54,6 +56,20 @@ async function booth(){
   await call('guest',true)
   return Object.assign(system,{call,print:(copies=1,printer=name)=>call('print',{printer,copies})})
 }
+test('the self-test profile never probes the installed printers or their settings',async()=>{
+  const b=await booth(true)
+  b.enumerate=()=>{throw Error('Native printer enumeration reached')}
+  b.afterCheck=()=>{throw Error('Windows driver check reached')}
+  await b.call('guest',false)
+  const printers=await b.call('printers')
+  assert.equal(printers.length,1)
+  assert.match(printers[0],/simulated/i)
+  const report=await b.call('preflight',printers[0])
+  assert.match(report.cameras[0].name,/simulated/i)
+  assert.equal(report.jobs,0)
+  assert.equal((await b.call('check',printers[0])).jobs,0)
+  assert.equal(b.lastCheck,undefined)
+})
 test('a guest job has a named destination and exactly one sheet',async()=>{
   const b=await booth()
   await assert.rejects(b.print(2))
@@ -64,9 +80,25 @@ test('a guest job has a named destination and exactly one sheet',async()=>{
   assert.equal(b.requests.length,1)
   const [req]=b.requests
   assert.equal(req.deviceName,'Simulated Photo Printer')
+  assert.equal(b.lastCheck,req.deviceName)
   assert.equal(req.silent,true)
   assert.equal(req.copies,1)
   assert.ok(req.usePrinterDefaultPageSize&&!req.pageSize)
+})
+test('repeated attempts during a hung driver lookup share one native request and recover',async()=>{
+  const b=await booth()
+  let lookups=0,finish
+  b.timeout=25
+  b.enumerate=()=>{lookups++;return new Promise(resolve=>{finish=resolve})}
+  for(let i=0;i<3;i++)await assert.rejects(b.print(),/timed out/)
+  assert.equal(lookups,1)
+  assert.equal(b.requests.length,0)
+  finish([{name:'Wrong printer'}])
+  await new Promise(resolve=>setImmediate(resolve))
+  b.enumerate=()=>{lookups++;return [{name:b.queue.Name}]}
+  assert.equal(await b.print(),true)
+  assert.equal(lookups,2)
+  assert.equal(b.requests.length,1)
 })
 test('a fault between the driver check and dispatch prevents output',async()=>{
   const b=await booth()
