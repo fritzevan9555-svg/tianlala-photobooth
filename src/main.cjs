@@ -527,7 +527,7 @@ app.whenReady().then(async () => {
   const {width,height} = screen.getPrimaryDisplay().workAreaSize
   win = new BrowserWindow({
     title:'Flashbox',width:Math.min(1340,width-32),height:Math.min(890,height-36),
-    minWidth:650,minHeight:515,show:false,backgroundColor:'#fbf8f1',icon:path.join(__dirname,'assets','icon.png'),
+    minWidth:650,minHeight:515,show:false,backgroundColor:'#520a10',icon:path.join(__dirname,'assets','icon.png'),
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,
       backgroundThrottling:!testing, devTools:testing, offscreen:testing}
   })

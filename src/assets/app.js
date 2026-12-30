@@ -921,7 +921,6 @@ async function init() {
     await Promise.all([sheetImage.decode(),document.fonts.load('700 54px Marker'),document.fonts.load('700 50px Display'),document.fonts.ready])
     demoShots=Array.from({length:6},(_,i)=>sample(i))
     await loadConfig()
-    await refreshPayInfo(false)
     if(!pinAccess){
       guest=config.guest
       await call('guest',guest)
@@ -930,7 +929,9 @@ async function init() {
   } catch(e){showError(e)}
   finally {
     goHome()
+    document.body.classList.remove('booting')
     $('app').inert=false
+    refreshPayInfo(false)
     if(pinAccess?.setup||pinAccess?.unavailable)requirePin('setup')
   }
 }

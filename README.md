@@ -16,7 +16,9 @@
 
 Flashbox is a Windows and Mac photo booth built for Tianlala Serpong. Guests can choose a 6-photo grid, a 4-photo grid or a single photo, retake any shot, decorate the frame, print a full 4 × 6 sheet and save the whole session to a phone. Capture, editing and printing work offline. The official Windows release connects to the shared Serpong download service automatically, so guests can use mobile data.
 
-> **Flashbox 1.5.3** · [Published releases](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases)
+> **Flashbox 1.5.4** · [Published releases](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases)
+>
+> **Instant saved theme on launch.** Eliminated the 1-second flash of the default white screen on startup — your saved theme renders immediately while the payment status check runs in the background.
 >
 > **Direct sticker screen after capture.** Right after the last photo is taken, Flashbox opens straight to **Add stickers to your strip** with drag-and-drop stickers, templates, frames, **Skip**, and **→ Next** to proceed to print & phone QR. Live GIF/MP4 encoding starts in the background while guests decorate.
 >
