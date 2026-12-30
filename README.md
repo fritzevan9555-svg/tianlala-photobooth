@@ -16,7 +16,11 @@
 
 Flashbox is a Windows and Mac photo booth built for Tianlala Serpong. Guests can choose a 6-photo grid, a 4-photo grid or a single photo, retake any shot, decorate the frame, print a full 4 × 6 sheet and save the whole session to a phone. Capture, editing and printing work offline. The official Windows release connects to the shared Serpong download service automatically, so guests can use mobile data.
 
-> **Flashbox 1.4.11** · [Published releases](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases)
+> **Flashbox 1.5.0** · [Published releases](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases)
+>
+> **FluxPay QRIS checkout & copy picker.** Choose **Print + QR** (`1–5` copies, `Rp25.000 / sheet`) or **Digital only** (`Rp5.000`), pay directly on screen via dynamic QRIS, or use the operator PIN for **Free / Cash** sessions. Turn it on under **Settings → Payments**.
+>
+> **Easier Booth settings.** Redesigned settings cards make frames, devices, sharing, payments, and booth controls simpler to navigate.
 >
 > **See every shot move at once.** Choose **4-Grid** or **6-Grid**, then tap **Grid GIF** on your phone. All four or six moments loop together in your finished design. Choose **Digital only → Strip** for the vertical **Strip GIF**.
 >
