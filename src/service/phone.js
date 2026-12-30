@@ -49,6 +49,45 @@ function show(items,index){
     }
   }
 }
+function showExpired(){
+  $('title').textContent='This link has expired'
+  $('status').hidden=false
+  $('status').textContent='Ask the booth operator for a new code.'
+  $('expiry').textContent=''
+  $('clip').pause()
+  $('clip').removeAttribute('src')
+  $('clip').load()
+  $('pic').removeAttribute('src')
+  $('items').replaceChildren()
+  $('share').onclick=null
+  for(const id of ['all','download'])$(id).removeAttribute('href')
+  for(const id of ['all','download','pic','clip','items','position','help','share','retry','stage'])$(id).hidden=true
+  document.body.classList.remove('album')
+}
+function watchExpiry(items,deadline,expires){
+  // Use the server's remaining lifetime even if the phone clock is wrong.
+  // A sleeping tab can miss its timer, so check on resume and before clicks.
+  let timer
+  function check(event){
+    if(Date.now()<deadline){
+      if(!event)timer=setTimeout(check,Math.max(1,deadline-Date.now()))
+      return
+    }
+    if(event?.type==='click'){event.preventDefault();event.stopImmediatePropagation()}
+    clearTimeout(timer)
+    document.removeEventListener('click',check,true)
+    document.removeEventListener('visibilitychange',check)
+    window.removeEventListener('pageshow',check)
+    for(const item of items)URL.revokeObjectURL(item.url)
+    if($('all').hasAttribute('href'))URL.revokeObjectURL($('all').href)
+    showExpired()
+  }
+  $('expiry').textContent='Link expires '+new Date(expires).toLocaleString()+'. Save a copy before then.'
+  document.addEventListener('click',check,true)
+  document.addEventListener('visibilitychange',check)
+  window.addEventListener('pageshow',check)
+  check()
+}
 async function load() {
   const match=/^#([A-Za-z0-9_-]{32})\.(local|[A-Za-z0-9_-]{43})\.(jpg|gif|mp4|webm|zip)$/.exec(location.hash)
   if(!match) {
@@ -63,12 +102,11 @@ async function load() {
   $('retry').hidden=true
   try {
     const resp=await fetch('/file/'+id,{cache:'no-store',referrerPolicy:'no-referrer',credentials:'omit',signal:AbortSignal.timeout(60000)})
-    if(resp.status===404||resp.status===410){
-      $('title').textContent='This link has expired'
-      $('status').textContent='Ask the booth operator for a new code.'
-      return
-    }
+    if(resp.status===404||resp.status===410)return showExpired()
     if(!resp.ok)throw Error()
+    const expires=Number(resp.headers.get('x-flashbox-expires'))
+    const serverTime=Number(resp.headers.get('x-flashbox-now'))
+    const deadline=Date.now()+expires-serverTime
     let bytes=await resp.arrayBuffer()
     if(key!=='local'){
       if(local||!crypto.subtle)throw Error()
@@ -96,7 +134,8 @@ async function load() {
     $('title').textContent='Your '+kind+' is ready'
     $('status').hidden=true
     $('help').hidden=false
-    $('expiry').textContent='Save a copy now. The QR link is temporary.'
+    if(expires&&serverTime)watchExpiry(items,deadline,expires)
+    else $('expiry').textContent='Save a copy now. The QR link is temporary.'
   }catch{
     $('title').textContent='Couldn’t open your file'
     $('status').textContent=key==='local'?'Join the booth Wi-Fi and try again.':'Check your data connection or open this link in Safari or Chrome.'

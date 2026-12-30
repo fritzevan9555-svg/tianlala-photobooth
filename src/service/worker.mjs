@@ -10,6 +10,8 @@ const headers={
   'permissions-policy':'camera=(), microphone=(), geolocation=()'
 }
 const maxSize=16*1024*1024
+const retentionMs=24*60*60*1000
+const uploadTimeoutMs=15*60*1000
 function reply(body,status=200,type='text/plain; charset=utf-8') {
   return new Response(body,{status,headers:{...headers,'content-type':type}})
 }
@@ -62,9 +64,11 @@ export class Keepsake extends DurableObject {
     sql.exec('UPDATE booth SET minute=?,uses=? WHERE id=?',minute,uses+1,id)
     return 200
   }
-  async save(stream,size,expiry) {
+  async save(stream,size) {
     const storage=this.ctx.storage
-    await storage.setAlarm(expiry)
+    // Keep partial uploads short-lived even if the uploader disconnects.
+    const timeout=Date.now()+uploadTimeoutMs
+    await storage.setAlarm(timeout)
     const reader=stream.getReader()
     let part=new Uint8Array(512*1024),at=0,index=0,total=0
     try {
@@ -83,9 +87,12 @@ export class Keepsake extends DurableObject {
           }
         }
       }
-      if(size!==total||Date.now()>=expiry)throw Error('Incomplete upload')
+      if(size!==total||Date.now()>=timeout)throw Error('Incomplete upload')
       if(at)await storage.put('part'+index++,part.slice(0,at))
+      const expiry=Date.now()+retentionMs
+      await storage.setAlarm(expiry)
       await storage.put('info',{count:index,expiry})
+      return expiry
     }catch(e){
       await reader.cancel().catch(()=>{})
       await storage.deleteAll()
@@ -95,19 +102,34 @@ export class Keepsake extends DurableObject {
   async read() {
     const storage=this.ctx.storage
     const info=await storage.get('info')
-    if(!info||info.expiry<=Date.now())return null
+    if(!info)return null
+    // Cleanup can run late. The saved time is the hard access cutoff, also
+    // for albums uploaded under an earlier retention policy.
+    if(info.expiry<=Date.now()){
+      await storage.deleteAll()
+      return null
+    }
     let part=0
-    return new ReadableStream({
+    const content=new ReadableStream({
       type:'bytes',
       async pull(controller){
         const data=await storage.get('part'+part++)
-        if(!data){controller.error(Error('Expired'));return}
+        if(!data||Date.now()>=info.expiry){controller.error(Error('Expired'));return}
         controller.enqueue(data)
         if(part>=info.count)controller.close()
       }
     })
+    const response=reply(content,200,'application/octet-stream')
+    response.headers.set('x-flashbox-expires',String(info.expiry))
+    response.headers.set('x-flashbox-now',String(Date.now()))
+    return response
   }
-  async alarm(){await this.ctx.storage.deleteAll()}
+  async alarm(){
+    const storage=this.ctx.storage
+    const info=await storage.get('info')
+    if(info&&info.expiry>Date.now())return storage.setAlarm(info.expiry)
+    await storage.deleteAll()
+  }
 }
 export default {
   async fetch(request,env) {
@@ -117,8 +139,8 @@ export default {
       if(path==='/phone.js')return reply(phoneScript,200,'text/javascript; charset=utf-8')
       const match=/^\/file\/([a-zA-Z0-9_-]{32})$/.exec(path)
       if(match){
-        const content=await env.KEEPSAKES.getByName(match[1]).read()
-        return content?reply(content,200,'application/octet-stream'):reply('Expired',404)
+        const response=await env.KEEPSAKES.getByName(match[1]).read()
+        return response||reply('Expired',404)
       }
     }
     if(request.method==='POST'&&path==='/activate'){
@@ -138,8 +160,7 @@ export default {
       if(path==='/ready')return reply('Flashbox v1')
       if(!request.body||!valid)return reply('Invalid size',413)
       const id=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replaceAll('+','-').replaceAll('/','_')
-      const expiry=Date.now()+900000
-      await env.KEEPSAKES.getByName(id).save(request.body,size,expiry)
+      const expiry=await env.KEEPSAKES.getByName(id).save(request.body,size)
       return reply(JSON.stringify({id,expiry}),201,'application/json')
     }
     return reply('Not found',404)

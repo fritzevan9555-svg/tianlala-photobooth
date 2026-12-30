@@ -53,6 +53,7 @@ async function main(){
   }
   try{
     await w.waitForFunction(()=>!$('app').inert&&demoShots.length===6)
+    assert.deepEqual(await w.evaluate(()=>[86400,86399,3600,3599,900,1].map(qrDuration)),['24h 00m','23h 59m','1h 00m','59:59','15:00','0:01'])
     await w.evaluate(async()=>{
       guest=false;await call('guest',false)
       config={...copyConfig(defaults),sounds:false,delay:1,eventName:'Tianlala Serpong'}
@@ -169,6 +170,7 @@ async function main(){
       assert.equal(ciphertext.status,200)
       assert.equal((await ciphertext.arrayBuffer()).byteLength,archive.length+28)
       await verifyPhone(phone,privateUrl,data,ext)
+      assert.match(await phone.innerText('#expiry'),/Link expires/)
       const [download]=await Promise.all([phone.waitForEvent('download'),phone.click('#all')])
       assert(archive.equals(await fs.readFile(await download.path())))
       assert.equal(await phone.locator('#items button').count(),Object.keys(all).length)

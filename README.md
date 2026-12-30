@@ -14,9 +14,9 @@
 
 Flashbox is a Windows photo booth built for Tianlala Serpong. Guests can choose a 6-photo grid, a 4-photo grid or a single photo, retake any shot, decorate the frame, print a full 4 × 6 sheet and save the whole session to a phone. Capture, editing and printing work offline. The official Windows release connects to the shared Serpong download service automatically, so guests can use mobile data.
 
-> **[Flashbox 1.4.5 for Windows x64](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/tag/v1.4.5)**
+> **[Flashbox 1.4.6 for Windows x64](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/tag/v1.4.6)**
 >
-> **Updating from 1.4.4?** Close Flashbox, run the [1.4.5 installer](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/download/v1.4.5/Flashbox-Setup.msi) under the same Windows account and set your operator PIN. Review your event artwork in the new six-photo grid before printing.
+> **24-hour cloud albums.** Each new cloud upload gets a fixed download deadline. The phone page shows when the link expires. Close Flashbox and run the [1.4.6 installer](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/download/v1.4.6/Flashbox-Setup.msi) under the same Windows account to update the booth's countdown.
 >
 > **Live GIFs.** Loops export at up to 960 × 540. A shared color palette keeps backgrounds steady. Larger albums can use smaller GIFs to keep all 15 frames in each loop.
 >
@@ -62,7 +62,7 @@ A six-photo grid gives guests **fourteen downloads**. Tap any thumbnail to previ
 
 **Individual photo quality.** Each JPEG keeps its capture dimensions when it fits the 16 MiB QR album. Flashbox tries stronger JPEG compression before reducing photo dimensions. Print layouts and video keep their own output sizes. Photos and GIFs from older sessions retain their original quality.
 
-**Scan within 15 minutes.** Anyone with the link can access this session until it expires. After that, an operator can open the local Gallery and offer a new code. Older saves and sessions made with QR sharing off may contain only the finished file.
+**Cloud links last 24 hours from upload.** Anyone with the link can download the album during that time. Scanning again keeps the same deadline. At expiry, the service blocks access and schedules deletion of the cloud copy. Local booth Wi-Fi links last 15 minutes. The operator can share a new code from the local Gallery. Older saves and sessions made with QR sharing off may contain only the finished file.
 
 <br clear="all">
 

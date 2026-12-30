@@ -1,4 +1,4 @@
-TIANLALA PHOTOBOOTH  /  FLASHBOX 1.4.5
+TIANLALA PHOTOBOOTH  /  FLASHBOX 1.4.6
 Windows x64  •  Operator guide
 
 GET STARTED
@@ -123,7 +123,8 @@ Settings > Sharing
    sharing off to capture stills only. Sample mode simulates movement.
 
 Save to phone
-   Each code opens a single session for 15 minutes. Anyone with the code can
+   Each code opens one session. Cloud links expire 24 hours after upload.
+   Local booth Wi-Fi links last 15 minutes. Anyone with a working link can
    select individual files or download the whole ZIP. Keep the code private.
    New albums include the finished layout, unframed pictures, one GIF per
    photo and one combined video. Preparing the album takes a few seconds.
@@ -149,7 +150,10 @@ Mobile data
    select Enable automatic setup in Sharing to reconnect. Service limits apply.
    Check local consent and retention requirements before using guest images.
    The app encrypts the selected file before uploading it. Its decryption key
-   is in the QR link. The service checks expiry and schedules deletion.
+   is in the QR link. Cloudflare schedules deletion of the encrypted album
+   for the 24-hour deadline. Scanning again never extends that deadline.
+   The link stops working even if cleanup runs late. Gallery copies on this
+   PC remain available, so an operator can share a new code when needed.
    The booth needs internet for uploads. A phone on cellular data can use
    the link once it is ready. Test with the phone's Wi-Fi turned off.
    Disconnect removes this PC's saved pairing and stops automatic setup.

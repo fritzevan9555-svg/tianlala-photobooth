@@ -1,4 +1,5 @@
 .build/
+.wrangler/
 node_modules/
 Flashbox/
 *.zip

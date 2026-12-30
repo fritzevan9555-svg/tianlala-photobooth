@@ -5,23 +5,71 @@ const assert=require('node:assert/strict')
 const crypto=require('node:crypto')
 const path=require('node:path')
 const source=name=>fs.readFileSync(path.resolve(__dirname,'../src/service',name),'utf8')
-function emulator(token,short=false){
+function emulator(token,short=false,inspect=false){
   const code=source('worker.mjs')
+  // Only Miniflare gets the probe. This lets tests distinguish missing
+  // ciphertext from a link that simply stopped serving it.
+  const probe=`
+    import worker,{Keepsake} from './worker.mjs'
+    export default worker
+    export class TestAlbum extends Keepsake {
+      async fetch(request){
+        const s=this.ctx.storage
+        if(new URL(request.url).pathname==='/late'){
+          await s.deleteAlarm()
+          const info=await s.get('info')
+          await s.put('info',{...info,expiry:Date.now()})
+        }
+        return Response.json({count:(await s.list()).size,alarm:await s.getAlarm()})
+      }
+    }`
   return new Miniflare(convertV4MiniflareOptions({
     host:'127.0.0.1',
     workers:[{name:'tianlala-booth',compatibilityDate:'2026-12-01',
     modules:[
-      {type:'ESModule',path:'worker.mjs',contents:short?code.replace('Date.now()+900000','Date.now()+4000'):code},
+      ...(inspect?[{type:'ESModule',path:'probe.mjs',contents:probe}]:[]),
+      {type:'ESModule',path:'worker.mjs',contents:short?code.replace('const retentionMs=24*60*60*1000','const retentionMs=4000'):code},
       {type:'Text',path:'mobile.html',contents:source('mobile.html')},
       {type:'Text',path:'phone.txt',contents:source('phone.js')}
     ],
     bindings:{UPLOAD_HASH:crypto.createHash('sha256').update(token).digest('hex'),EDITION_HASH:crypto.createHash('sha256').update('x'.repeat(43)).digest('hex')},
-    durableObjects:{KEEPSAKES:{className:'Keepsake',useSQLite:true}}}]
+    durableObjects:{KEEPSAKES:{className:inspect?'TestAlbum':'Keepsake',useSQLite:true}}}]
   }))
+}
+async function inspectAlbum(mf,id,path='/'){
+  const ns=await mf.getDurableObjectNamespace('KEEPSAKES')
+  const stub=ns.get(ns.idFromName(id))
+  return (await stub.fetch('https://test.local'+path)).json()
+}
+async function retention(token){
+  const mf=emulator(token,false,true)
+  try{
+    const root=await mf.ready
+    const headers={authorization:'Bearer '+token}
+    const before=Date.now(),day=24*60*60*1000
+    const response=await fetch(new URL('/upload',root),{method:'POST',body:crypto.randomBytes(580000),headers})
+    assert.equal(response.status,201)
+    const {id,expiry}=await response.json()
+    assert(expiry>=before+day&&expiry<=Date.now()+day,'Cloud uploads must expire after exactly 24 hours')
+    const url=new URL('/file/'+id,root)
+    for(let i=0;i<2;i++){
+      const check=await fetch(url)
+      assert.equal(check.status,200)
+      assert.match(check.headers.get('cache-control'),/no-store/)
+      assert.equal(check.headers.get('x-flashbox-expires'),String(expiry))
+      assert.equal((await check.arrayBuffer()).byteLength,580000)
+      assert.deepEqual(await inspectAlbum(mf,id),{count:3,alarm:expiry})
+    }
+    assert.equal((await inspectAlbum(mf,id,'/late')).count,3)
+    assert.equal((await fetch(url)).status,404,'late alarm must never extend access')
+    assert.equal((await inspectAlbum(mf,id)).count,0)
+    console.log('PASS fixed 24-hour expiry, repeated scans, no caching, cleanup if alarm is late')
+  }finally{await mf.dispose()}
 }
 async function test(){
   const token=crypto.randomBytes(32).toString('base64url')
-  const mf=emulator(token,true)
+  await retention(token)
+  const mf=emulator(token,true,true)
   try{
     const root=await mf.ready
     const req=(name,opts)=>fetch(new URL(name,root),opts)
@@ -58,7 +106,10 @@ async function test(){
       assert(body.equals(Buffer.from(await download.arrayBuffer())))
     }
     assert.equal((await req('/file/'+crypto.randomBytes(24).toString('base64url'))).status,404)
-    await new Promise(resolve=>setTimeout(resolve,4300))
+    assert.equal((await inspectAlbum(mf,info.id)).count,12)
+    const stop=Date.now()+10000
+    while(Date.now()<stop&&(await inspectAlbum(mf,info.id)).count)await new Promise(resolve=>setTimeout(resolve,200))
+    assert.deepEqual(await inspectAlbum(mf,info.id),{count:0,alarm:null},'alarm removes all chunks without any guest request')
     assert.equal((await req(link)).status,404)
     console.log('PASS upload authentication, multi-part round trip, repeat download, missing and expired links')
   }finally{await mf.dispose()}

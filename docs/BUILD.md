@@ -30,7 +30,7 @@ Build first. Run tests sequentially from the project root. They share output loc
 
 ~~~powershell
 $ErrorActionPreference = 'Stop'
-foreach ($suite in 'operator','booth','editor','themes','frame-proof','devices','rollout','pairing','cloud','gif-quality','media','guest','camera-resolution','camera-faults','printer-faults','direct-print','print-recovery','print-orientation','booth-soak') {
+foreach ($suite in 'operator','booth','editor','themes','frame-proof','devices','rollout','pairing','cloud','phone-expiry','gif-quality','media','guest','camera-resolution','camera-faults','printer-faults','direct-print','print-recovery','print-orientation','booth-soak') {
     node "tests/$suite.cjs"
     if ($LASTEXITCODE) { throw "Failed $suite" }
 }
@@ -66,7 +66,7 @@ The official installer and ZIP use the Tianlala Serpong service. It has a dedica
 
 1. **Activation.** On the first mobile test or transfer, each Windows profile creates a random upload credential, registers its digest and saves its connection through Electron safeStorage. Existing manual connections take precedence. Disconnect opts out locally.
 2. **Sharing.** The booth packages one session, encrypts it with AES-256-GCM and uploads the ciphertext. The link fragment holds the file ID, key and type. Anyone with that link can download the session. The phone page offers a ZIP and individual files.
-3. **Expiry.** The Worker checks a 15-minute expiry when serving files. A storage alarm schedules cleanup. Local originals, downloaded copies and the booth registration have separate lifetimes.
+3. **Expiry.** Each successful upload starts a fixed 24-hour clock. A Durable Object alarm deletes the encrypted chunks and metadata. Every read checks the saved deadline, even if the alarm is delayed. The first expired read also clears any remaining data. Incomplete uploads have a 15-minute cleanup alarm. Local booth Wi-Fi links expire after 15 minutes. The local Gallery, saved downloads and booth registration remain independent.
 
 The release's registration value is recoverable by anyone with the app. It lets new installations enroll. Treat the service as public and monitor usage. It grants no Cloudflare account permissions. Never embed Cloudflare API tokens or private `.boothlink` files in an app.
 

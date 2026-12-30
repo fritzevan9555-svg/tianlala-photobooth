@@ -484,7 +484,7 @@ async function offerDownload(sample=false){
         $('qrImage').hidden=true
         $('qrStatus').textContent='This code has expired.'
         $('qrTime').textContent=sample?'Go back and choose Test QR again.':'Go back and choose Save to phone for a new code.'
-      }else $('qrTime').textContent='Link expires in '+Math.floor(n/60)+':'+String(n%60).padStart(2,'0')+' · Keep this code private.'
+      }else $('qrTime').textContent='Link expires in '+qrDuration(n)+' · Keep this code private.'
     }
     expiryTimer=setInterval(tick,1000);tick()
   }catch(e){
@@ -492,6 +492,11 @@ async function offerDownload(sample=false){
     $('qrStatus').textContent=e.message.replace(/^.*?Error: /,'')
     $('qrTime').textContent=sample?'Check the selected sharing mode and connection, then try again.':saved||from==='detail'?'Your file is saved on this PC. The operator can share it later.':'Go back and try saving again.'
   }
+}
+function qrDuration(seconds){
+  const two=n=>String(n).padStart(2,'0')
+  if(seconds>=3600)return Math.floor(seconds/3600)+'h '+two(Math.floor(seconds/60)%60)+'m'
+  return Math.floor(seconds/60)+':'+two(seconds%60)
 }
 $('sharePhoto').onclick=$('shareClip').onclick=$('shareDetail').onclick=()=>offerDownload()
 $('testQR').onclick=()=>offerDownload(true)
