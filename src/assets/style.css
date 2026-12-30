@@ -224,6 +224,19 @@ label{display:flex;flex-direction:column;gap:7px;font-size:15px;font-weight:700}
 label.check{flex-direction:row;align-items:center;justify-content:space-between;cursor:pointer;min-height:36px}
 input,select{border:1px solid #c9c4bb;background:#fff;min-height:44px;border-radius:11px;padding:0 12px;width:100%;font-weight:500;outline-offset:1px;accent-color:var(--red)}
 input[type=color],input[type=range],select{cursor:pointer}
+select{
+  appearance:none;
+  -webkit-appearance:none;
+  padding:0 38px 0 13px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23544e48' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;
+  background-position:right 13px center;
+  background-size:15px 15px;
+  text-overflow:ellipsis;
+  overflow:hidden;
+  white-space:nowrap;
+}
+select:disabled{opacity:.6;cursor:default}
 label input[type=color]{padding:5px}
 input[type=checkbox]{appearance:none;cursor:pointer;width:47px;min-height:27px;flex:none;height:27px;border-radius:40px;background:#cac6be;margin:0;padding:3px;border:0;transition:background .16s}
 input[type=checkbox]:before{content:"";display:block;width:21px;height:21px;border-radius:50%;background:white;box-shadow:0 1px 2px #0002;transition:transform .18s}

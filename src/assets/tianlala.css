@@ -121,7 +121,7 @@
 .signature .edits:has(#retakes button:nth-child(5)) .actions{margin-top:clamp(10px,1.4vh,18px)}
 .signature .edits:has(#retakes button:nth-child(5)) .actions .row{margin:7px 0}
 .signature .section h3{margin-bottom:8px}
-.signature .page select{color:#2a1914;background:var(--ivory);border-color:#d1af8f}
+.signature .page select{color:#2a1914;background-color:var(--ivory);border-color:#d1af8f}
 .signature .page .colors :is(button,input){border:1px solid #ffebd89e}
 .signature .page .colors :is(button[aria-pressed=true],.chosen,button:hover),
 .signature #filters button[aria-pressed=true] img,.signature #filters button:hover img,

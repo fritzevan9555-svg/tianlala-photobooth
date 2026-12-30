@@ -129,7 +129,7 @@
 .set-card .hint{margin:0;font-size:13px;line-height:1.45}
 .set-card label{font-size:14px;font-weight:700;gap:6px}
 .set-card select,.set-card input[type=text],.set-card input[type=search]{
-  min-height:44px;border-radius:12px;border-color:#d4cabf;background:#fffdfa;font-size:14.5px;
+  min-height:44px;border-radius:12px;border-color:#d4cabf;background-color:#fffdfa;font-size:14.5px;
 }
 .set-card .row{gap:10px;flex-wrap:wrap}
 .set-card .row.pair{flex-wrap:nowrap}
@@ -268,9 +268,9 @@ label.set-toggle input[type=checkbox]:checked:before{transform:translateX(21px)}
   #settings .set-nav .set-label strong{font-size:13.5px}
   #settings .set-content{padding:16px 16px 24px}
   #settings #styleTab:not([hidden]){grid-template-columns:1fr}
-  #settings .frame-proof{position:static;order:-1;min-height:200px;max-height:260px}
-  #settings .frame-proof canvas{max-height:200px}
-  .set-card .row.pair{flex-direction:column}
+  #settings .frame-proof{position:static;order:-1;container-type:normal;height:auto;min-height:0;max-height:none;padding:14px}
+  #settings .frame-proof canvas{max-height:190px;max-width:100%;width:auto;height:auto}
+  .set-card .row.pair{flex-direction:column;align-items:stretch}
   .set-foot-note{display:none}
   .set-action-grid{grid-template-columns:1fr}
 }
