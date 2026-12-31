@@ -11,7 +11,10 @@ async function smoke(){
   try{
     const w=await app.firstWindow(),errors=[]
     w.on('pageerror',e=>errors.push(e.message))
-    await w.waitForFunction(()=>!$('app').inert&&demoShots.length===6)
+    // Electron may expose about:blank before the deferred renderer scripts
+    // have been evaluated, particularly on a mounted universal disk image.
+    await w.waitForSelector('body:not(.booting) #app:not([inert])',{state:'attached',timeout:60000})
+    assert.equal(await w.evaluate(()=>demoShots.length),6)
     const info=await w.evaluate(()=>call('init'))
     assert.equal(info.mac,process.platform==='darwin')
     assert.equal(await app.evaluate(({app})=>app.getVersion()),require('../src/package.json').version)
