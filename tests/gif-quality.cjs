@@ -1,6 +1,6 @@
 'use strict'
 // Run the real camera-to-album code against a reproducible resolution chart.
-const {_electron}=require('playwright-core')
+const {_electron}=require('../tools/test-launch.cjs')
 const assert=require('node:assert/strict')
 const fs=require('node:fs/promises')
 const path=require('node:path')

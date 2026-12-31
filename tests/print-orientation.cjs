@@ -1,7 +1,7 @@
 'use strict'
 // Pixel checks on the actual CSS print surface. Uses Poppler's pdftoppm.
 // No physical printers or cameras are used.
-const {_electron}=require('playwright-core')
+const {_electron}=require('../tools/test-launch.cjs')
 const {PNG}=require('pngjs')
 const path=require('node:path')
 const fs=require('node:fs/promises')

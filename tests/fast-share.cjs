@@ -1,5 +1,5 @@
 'use strict'
-const {_electron,chromium}=require('playwright-core')
+const {_electron,chromium}=require('../tools/test-launch.cjs')
 const fs=require('node:fs/promises')
 const path=require('node:path')
 const crypto=require('node:crypto')

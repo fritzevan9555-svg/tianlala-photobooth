@@ -1,4 +1,4 @@
-const {_electron}=require('playwright-core')
+const {_electron}=require('../tools/test-launch.cjs')
 const path=require('node:path')
 const fs=require('node:fs/promises')
 const assert=require('node:assert/strict')

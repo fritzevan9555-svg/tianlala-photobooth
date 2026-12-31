@@ -3,7 +3,7 @@ const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const path=require('node:path')
 const fs=require('node:fs/promises')
-const {_electron}=require('playwright-core')
+const {_electron}=require('../tools/test-launch.cjs')
 const job={printer:'Canon SELPHY CP1000',copies:1}
 async function workspace(){
   await fs.mkdir('tests/results',{recursive:true})

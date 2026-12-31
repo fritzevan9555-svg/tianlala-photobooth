@@ -1,5 +1,5 @@
 'use strict'
-const {chromium}=require('playwright-core')
+const {chromium}=require('../tools/test-launch.cjs')
 const {emulator}=require('./cloud.cjs')
 const {decode}=require('./media.cjs')
 const {online}=require('../src/sharing.cjs')

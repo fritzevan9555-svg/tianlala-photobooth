@@ -41,6 +41,18 @@ If an Apple silicon runner is unavailable, the **universal** workflow target bui
 
 ## Run the checks
 
+### Mac UI tests
+
+Use a logged-in Mac desktop. Set `FLASHBOX_EXE` to the executable inside a complete packaged app. For example, run the following from the project root.
+
+~~~sh
+FLASHBOX_EXE="/Applications/Flashbox.app/Contents/MacOS/Flashbox" node tests/payments-ui.cjs
+~~~
+
+The launcher checks the app signature, the Electron archive header against the bundle metadata, and access to the Mac desktop. If a check fails, the test exits with an error before starting Electron. Chromium tests also check desktop access. Rebuild the entire bundle when the archive changes. Replacing only `app.asar` and signing the copy can leave stale metadata. Run `node --test tests/mac-launch.cjs` to check these safeguards without a desktop.
+
+### Test suites
+
 Build first. Run tests sequentially from the project root. They share output locations. The media test requires `ffprobe` on PATH and a Playwright Chromium headless shell. Set `FLASHBOX_TEST_BROWSER` to its executable path if needed. The GIF quality test uses `ffmpeg` to decode a moving resolution chart and checks all 15 frames for synchronized motion in the Strip, 4-Grid and 6-Grid layouts. The phone startup test blocks external scripts, tries older browser APIs and restarts a stalled transfer.
 
 ~~~powershell

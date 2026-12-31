@@ -1,5 +1,5 @@
 'use strict'
-const { _electron }=require('playwright-core')
+const { _electron }=require('../tools/test-launch.cjs')
 const assert=require('node:assert/strict')
 const path=require('node:path')
 const {inspectPrinter}=require('../src/health.cjs')

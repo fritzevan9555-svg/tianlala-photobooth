@@ -1,7 +1,7 @@
 'use strict'
 // Accelerated integration run. Electron generates video. No camera, microphone
 // or physical print dispatch. Every job must produce one new local PDF proof.
-const {_electron}=require('playwright-core')
+const {_electron}=require('../tools/test-launch.cjs')
 const assert=require('node:assert/strict')
 const path=require('node:path')
 const fs=require('node:fs/promises')

@@ -1,7 +1,7 @@
 'use strict'
 const assert=require('node:assert/strict')
 const fs=require('node:fs/promises')
-const {_electron}=require('playwright-core')
+const {_electron}=require('../tools/test-launch.cjs')
 const path=require('node:path')
 const {summarize,postcard}=require('../src/preflight.cjs')
 const catalog=require('../src/catalog.cjs')

@@ -1,6 +1,6 @@
 'use strict'
 // Simulate a phone that blocks external scripts or lacks newer browser APIs.
-const {chromium}=require('playwright-core')
+const {chromium}=require('../tools/test-launch.cjs')
 const fs=require('node:fs/promises')
 const assert=require('node:assert/strict')
 const path=require('node:path')

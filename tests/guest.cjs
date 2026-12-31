@@ -3,7 +3,7 @@ const path=require('node:path')
 const fs=require('node:fs/promises')
 const assert=require('node:assert/strict')
 const {execFileSync}=require('node:child_process')
-const {_electron,chromium}=require('playwright-core')
+const {_electron,chromium}=require('../tools/test-launch.cjs')
 const {PNG}=require('pngjs')
 const jsQR=require('jsqr')
 async function check(){

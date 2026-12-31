@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict')
 const path=require('node:path')
 const fs=require('node:fs/promises')
-const {_electron}=require('playwright-core')
+const {_electron}=require('../tools/test-launch.cjs')
 const {Operator}=require('../src/operator.cjs')
 const pin='036251',replacement='091374'
 async function profileTests(root){

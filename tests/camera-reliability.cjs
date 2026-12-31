@@ -1,6 +1,6 @@
 'use strict'
 // Electron simulated-camera and printer-UI reliability tests (no physical hardware).
-const {_electron}=require('playwright-core')
+const {_electron}=require('../tools/test-launch.cjs')
 const fs=require('node:fs/promises')
 const path=require('node:path')
 const assert=require('node:assert/strict')
