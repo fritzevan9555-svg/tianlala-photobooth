@@ -24,3 +24,27 @@ test('Mac printer pauses for busy, unknown, offline, incorrect or unavailable qu
   assert((await inspectMac('-h',async()=>{attempted=true})).printError)
   assert(!attempted)
 })
+
+test('Mac lists configured CUPS queues without probing AirPrint devices',async()=>{
+  const {listMacPrinters}=require('../src/mac-printer.cjs')
+  const printers=await listMacPrinters(async(tool,args)=>{
+    assert.equal(tool,'lpstat')
+    assert.deepEqual(args,['-p'])
+    return [
+      'printer Canon_SELPHY is idle. enabled since today',
+      'printer Office-2.0 disabled since yesterday -',
+      '    printer should not be treated as a queue',
+      'printer -h is idle.',
+      'printer Canon_SELPHY is idle.'
+    ].join('\n')
+  })
+  assert.deepEqual(printers,[{name:'Canon_SELPHY'},{name:'Office-2.0'}])
+})
+
+test('Mac no destinations is an empty list, operational failures remain errors',async()=>{
+  const {listMacPrinters}=require('../src/mac-printer.cjs')
+  const empty=async()=>{throw Object.assign(Error('no queues'),{stderr:'lpstat: No destinations added.\n',code:1})}
+  assert.deepEqual(await listMacPrinters(empty),[])
+  await assert.rejects(listMacPrinters(async()=>{throw Error('timeout')}),/timeout/)
+  await assert.rejects(listMacPrinters(async()=>{throw Error('scheduler unavailable')}),/scheduler unavailable/)
+})

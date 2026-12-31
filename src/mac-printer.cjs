@@ -8,6 +8,23 @@ async function cups(tool,args){
   })
   return stdout
 }
+// Query configured queues in a bounded subprocess. On Macs without a printer,
+// native discovery can block Electron's main loop, including its timeout timer.
+async function listMacPrinters(execute=cups){
+  let output
+  try{
+    output=await execute('lpstat',['-p'])
+  }catch(err){
+    if(err.code===1&&/^lpstat: No (?:destinations|printers) added\.?$/i.test(err.stderr?.trim()))return []
+    throw err
+  }
+  const names=new Set()
+  for(const line of output.split(/\r?\n/)){
+    const match=/^printer[ \t]+([\w.][\w.-]{0,126})(?=\s|$)/.exec(line)
+    if(match)names.add(match[1])
+  }
+  return Array.from(names,name=>({name}))
+}
 // Read settings only. Leave media, queues and outstanding jobs under operator control.
 async function inspectMac(printer,execute=cups){
   const report={cameras:null,printer,driver:'macOS',warnings:[]}
@@ -55,4 +72,4 @@ async function inspectMac(printer,execute=cups){
     return pause('Cannot verify the printer. Check Printers & Scanners or use the macOS print dialog.')
   }
 }
-module.exports={inspectMac}
+module.exports={inspectMac,listMacPrinters}

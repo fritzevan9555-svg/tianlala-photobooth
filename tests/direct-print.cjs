@@ -1,5 +1,5 @@
 'use strict'
-// Exercise the production IPC handler in plain Node. The window and Windows
+// Exercise the production IPC handler in plain Node. The window and printer
 // responses are fixtures. Nothing in this process can submit a hardware job.
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
@@ -9,7 +9,7 @@ const fs=require('node:fs/promises')
 const {pathToFileURL}=require('node:url')
 const {createRequire}=require('node:module')
 
-async function booth(selfTest=false){
+async function booth(selfTest=false,platform='win32'){
   await fs.mkdir('tests/results',{recursive:true})
   const root=await fs.mkdtemp(path.resolve('tests/results/dispatch-'))
   const src=path.resolve(process.env.FLASHBOX_TEST_SOURCE||'src')
@@ -35,6 +35,7 @@ async function booth(selfTest=false){
   }
   const fixture=id=>{
     if(id==='electron')return electron
+    if(id==='./mac-printer.cjs')return {...load(id),listMacPrinters:()=>system.cups()}
     if(id==='node:fs')return {existsSync:()=>false}
     if(id==='./sharing.cjs')return {Downloads:class{cancel(){}}}
     if(id==='./health.cjs')return {...load(id),log:noop,
@@ -48,7 +49,7 @@ async function booth(selfTest=false){
     return load(id)
   }
   vm.runInNewContext(await fs.readFile(path.join(src,'main.cjs'),'utf8'),{
-    require:fixture,__dirname:src,process:{argv:selfTest?['--self-test']:[],env:{LOCALAPPDATA:root},execPath:path.join(root,'booth.exe')},
+    require:fixture,__dirname:src,process:{platform,argv:selfTest?['--self-test']:[],env:{LOCALAPPDATA:root},execPath:path.join(root,'booth.exe')},
     console,Buffer,setTimeout,clearTimeout,setImmediate
   },{filename:'main.cjs'})
   await new Promise(resolve=>setImmediate(resolve))
@@ -57,6 +58,23 @@ async function booth(selfTest=false){
   else await call('operator',{action:'create',pin:'039519'})
   return Object.assign(system,{call,print:(copies=1,printer=name)=>call('print',{printer,copies})})
 }
+test('Mac lookup uses CUPS, shares overlapping calls and keeps the self-test isolated',async()=>{
+  const b=await booth(false,'darwin')
+  let queries=0
+  b.enumerate=()=>{throw Error('Unexpected Electron printer enumeration')}
+  b.cups=async()=>{queries++;return [{name:'Canon_SELPHY'}]}
+  const [a,c]=await Promise.all([b.call('printers'),b.call('printers')])
+  assert.deepEqual([...a],['Canon_SELPHY'])
+  assert.deepEqual([...c],['Canon_SELPHY'])
+  assert.equal(queries,1)
+  b.cups=async()=>{throw Error('Printer offline')}
+  await assert.rejects(b.call('printers'),/Printer offline/)
+  b.cups=async()=>[]
+  assert.equal((await b.call('printers')).length,0)
+  const simulated=await booth(true,'darwin')
+  simulated.cups=()=>{throw Error('Self-test reached CUPS')}
+  assert.match((await simulated.call('printers'))[0],/Simulated/)
+})
 test('the self-test profile never probes the installed printers or their settings',async()=>{
   const b=await booth(true)
   b.enumerate=()=>{throw Error('Native printer enumeration reached')}

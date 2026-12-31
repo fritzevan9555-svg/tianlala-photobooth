@@ -15,7 +15,7 @@ const {RescueStore}=require('./rescue.cjs')
 const albums=require('./album.cjs')
 const testing = process.argv.includes('--self-test')
 const mac=process.platform==='darwin'
-const {inspectMac}=require('./mac-printer.cjs')
+const {inspectMac,listMacPrinters}=require('./mac-printer.cjs')
 // Keep automated tests independent of this PC's installed devices. The
 // renderer still uses the same settings, queue and print preview controls.
 const simulated=testing?{
@@ -194,7 +194,8 @@ async function printers() {
   // Timing out the UI does not cancel Windows driver enumeration. Keep a
   // single outstanding native request per window until Windows answers.
   if(!pendingLists.has(wc)){
-    const task=wc.getPrintersAsync().finally(()=>pendingLists.delete(wc))
+    const request=mac&&!testing?listMacPrinters():wc.getPrintersAsync()
+    const task=request.finally(()=>pendingLists.delete(wc))
     pendingLists.set(wc,task)
   }
   const list=await within(pendingLists.get(wc),8000,'Printer list timed out.')
