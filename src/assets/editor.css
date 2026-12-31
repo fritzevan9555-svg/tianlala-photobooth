@@ -1,13 +1,17 @@
 .edit-title{justify-content:space-between;flex-wrap:wrap;gap:8px}
 #personalize{min-height:44px;padding:0 16px;font-size:15px}
 .signature #personalize{border-color:var(--gold);color:var(--gold)}
-#themePicker{width:min(95vw,1240px);height:min(94dvh,900px);--accent:#761727;--focus:#ffca59}
+#themePicker{width:min(95vw,1240px);height:min(94dvh,900px);--accent:#761727;--focus:#ffca59;
+  --tool-size:clamp(52px,6.5vh,62px);--group-size:clamp(50px,6vh,56px);--foot-size:clamp(56px,7vh,68px)}
 #designer{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(410px,1fr);flex:1;min-height:0}
 #designer[data-layout=vstrip]{grid-template-columns:minmax(225px,.85fr) minmax(410px,1.3fr)}
 .art-stage{display:grid;place-items:center;min-height:0;min-width:0;container-type:size;background-color:#ede3d5;
   background-image:radial-gradient(#a08f7d55 .95px,transparent 1px);background-size:14px 14px}
 .signature .art-stage{background-color:#311219;background-image:radial-gradient(#c3976640 .95px,transparent 1px)}
 #artPreview{width:min(95cqw,94cqh * var(--aspect));aspect-ratio:var(--aspect);position:relative;overflow:hidden;box-shadow:0 10px 32px #16060645;touch-action:none}
+/* Keep Chromium's selection and native image drag out of the sticker canvas. */
+#artPreview,#artPreview *{user-select:none;-webkit-user-drag:none;-webkit-tap-highlight-color:transparent}
+#artPreview ::selection{background:transparent}
 #artPreview img{display:block;pointer-events:none;width:100%;height:100%}
 #artPreview span{position:absolute;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none}
 #artPreview .current{outline:2px solid #ffda79;box-shadow:0 0 0 3px #351316}
@@ -16,10 +20,10 @@
 #designer[data-tool=stickers] #artPreview{cursor:grab}
 #designer[data-tool=stickers] #artPreview:active{cursor:grabbing}
 #artPreview:focus-visible{outline-color:#ffcd60}
-.art-tools{display:flex;flex-direction:column;min-width:0;min-height:0;padding:16px 20px 0;gap:12px;overflow-y:auto}
+.art-tools{container-type:inline-size;display:flex;flex-direction:column;min-width:0;min-height:0;padding:16px 20px 0;gap:12px;overflow-y:auto}
 #artTabs{margin:0;flex:none}
-#artTabs button{font-size:clamp(14px,1.2vw,17px);gap:7px}
-#artTabs .ico{height:20px;width:20px}
+#artTabs button{min-height:var(--tool-size);font-size:clamp(16px,1.5vw,21px);gap:8px}
+#artTabs .ico{height:24px;width:24px}
 #artControls{flex:none}
 #artGroups{display:flex;gap:5px 7px;flex-wrap:wrap}
 #artGroups button{border:1px solid #d4bfae;border-radius:24px;font-size:14px;padding:0 14px;min-height:42px;background:#fffdfa}
@@ -39,23 +43,28 @@
   width:22px;height:22px;border-radius:50%;background:var(--accent) url(check.svg) center/75% no-repeat}
 #designer #themeGallery :is(canvas,img){max-width:96%;width:100%;height:auto;box-shadow:0 1px 7px #4920092e}
 #designer[data-layout=vstrip] #themeGallery :is(canvas,img){width:64px}
-#designer[data-tool=stickers] #themeGallery{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-#designer[data-tool=stickers] #themeGallery button{border:1px solid #ebdac9;background:#f7efe4;gap:7px}
+#designer[data-tool=stickers] #themeGallery{
+  grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(88px,1fr));
+  gap:8px;padding-block:3px;max-height:333px;
+}
+#designer[data-tool=stickers] #themeGallery button{border:1px solid #ebdac9;background:#f7efe4;gap:5px;padding-block:7px}
 #designer[data-tool=stickers] #themeGallery button:hover{background:#ffeac2;border-color:#b97829}
-#designer[data-tool=stickers] #themeGallery img{width:min(95%,113px);box-shadow:none;filter:drop-shadow(0 2px 2px #40240024)}
+#designer[data-tool=stickers] #themeGallery img{width:min(95%,113px);height:0;min-height:0;flex:1;object-fit:contain;box-shadow:none;filter:drop-shadow(0 2px 2px #40240024)}
 #stickerTools{border-top:1px solid var(--faint);padding:3px 0 13px;flex:none}
 .sticker-line{justify-content:space-between;gap:7px}
 .sticker-line .row{gap:6px}
-#stickerTools .square{background:white;border:1px solid #c6b19b;border-radius:50%;width:44px;min-height:44px}
-#stickerTools .square .ico{width:20px}
+#stickerTools .square{background:white;border:1px solid #c6b19b;border-radius:50%;width:var(--tool-size);height:var(--tool-size);flex:none}
+#stickerTools .square .ico,.collection-picker .square .ico{width:28px;height:28px}
 #turnRight svg{transform:scaleX(-1)}
 #stickerTip{font-size:14px;font-weight:650;color:#645142}
-#removeSticker{color:var(--accent);font-size:14px;padding:0 7px;gap:6px}
-#artAngle,#artSize{font-size:14px;font-weight:700;min-width:39px;text-align:center;font-variant-numeric:tabular-nums}
+#removeSticker{color:var(--accent);font-size:18px;min-height:var(--group-size);padding:0 12px;gap:7px}
+#artAngle,#artSize{font-size:17px;font-weight:700;min-width:46px;text-align:center;font-variant-numeric:tabular-nums}
 #themePicker .modal-foot{padding-block:10px}
 #currentFrame{font-weight:700;font-size:clamp(15px,1.35vw,21px);margin-right:8px;color:var(--accent)}
 #themePicker.before-camera #applyArt,#themePicker.after-camera #applyArt{min-height:52px;min-width:min(28vw,200px)}
-#themePicker.after-camera #cancelArt{min-height:48px;padding-inline:16px}
+#themePicker:not(.before-camera) .modal-foot button{min-height:var(--foot-size);font-size:clamp(18px,1.55vw,22px);padding-inline:24px}
+#themePicker:not(.before-camera) #applyArt{min-width:min(32vw,240px);min-height:var(--foot-size)}
+#themePicker:not(.before-camera) :is(#undoArt,#cancelArt){min-width:min(18vw,140px);border:1px solid #cfb9a6;border-radius:999px}
 #themePicker.before-camera #frameBack{min-height:48px;padding-inline:12px}
 #themePicker.before-camera .art-tools{overflow:hidden}
 #themePicker.before-camera #themeGallery{min-height:0;overscroll-behavior:contain}
@@ -63,6 +72,11 @@
 #themePicker.before-camera #artGroups{max-height:clamp(90px,20vh,154px);overflow:auto;padding:2px}
 #themePicker.before-camera #artGroups button{flex:none}
 @media(max-width:980px),(max-height:700px){
+  #themePicker{--tool-size:48px;--group-size:48px;--foot-size:54px}
+  #stickerTools .row{gap:4px}
+  #artAngle,#artSize{min-width:36px;font-size:15px}
+  #removeSticker{font-size:16px;padding-inline:5px}
+  #themePicker:not(.before-camera) .modal-foot button{padding-inline:12px}
   #designer,#designer[data-layout=vstrip]{grid-template-columns:minmax(0,1fr) minmax(376px,1.3fr)}
   .art-tools{padding:10px 12px 0;gap:7px}
   #artGroups button{padding:0 10px;font-size:13px}
@@ -83,23 +97,37 @@
   #designer[data-tool=stickers] #themeGallery{grid-template-columns:repeat(4,minmax(0,1fr))}
   #designer[data-tool=stickers] #themeGallery img{width:70px}
 }
-.collection-picker .square{border-radius:50%;border:1px solid #cfb9a6;background:white;color:var(--accent);width:44px}
+.collection-picker .square{border-radius:50%;border:1px solid #cfb9a6;background:white;color:var(--accent);width:var(--tool-size);height:var(--tool-size)}
 #designer[data-tool=stickers] .collection-picker{
-  display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;container-type:inline-size;
+  display:grid;grid-template-columns:var(--tool-size) minmax(0,1fr) var(--tool-size);align-items:center;gap:8px;container-type:inline-size;
 }
 #designer[data-tool=stickers] #artGroups{
-  display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,44px);
+  display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,var(--group-size));
   grid-auto-columns:calc((100% - 21px)/4);overflow-x:auto;scrollbar-width:none;
   scroll-snap-type:x mandatory;overscroll-behavior-x:contain;
 }
 #designer[data-tool=stickers] #artGroups button{
-  padding:0 3px;min-width:0;line-height:1.05;scroll-snap-align:start;outline-offset:-3px;
+  padding:0 4px;min-width:0;line-height:1.1;font-size:clamp(15px,3.15cqw,18px);scroll-snap-align:start;outline-offset:-3px;
 }
-@container(max-width:485px){
+@container(max-width:570px){
   #designer[data-tool=stickers] #artGroups{grid-auto-columns:calc((100% - 14px)/3)}
 }
-@media(max-height:610px){
-  #designer[data-tool=stickers] #artGroups{grid-template-rows:44px}
+@container(max-width:454px){
+  #stickerTools{--tool-size:48px}
+  #stickerTools .row{gap:4px}
+  #artAngle,#artSize{min-width:36px;font-size:15px}
+  #artTabs .ico{display:none}
+  #artTabs button{font-size:16px}
+}
+@container(max-width:442px){
+  #designer[data-tool=stickers] #artGroups{grid-auto-columns:calc((100% - 7px)/2)}
+}
+@media(max-height:760px){
+  #designer[data-tool=stickers] .art-tools{gap:7px;padding-top:9px}
+  #stickerTools{padding-bottom:7px}
+}
+@media(max-height:650px){
+  #designer[data-tool=stickers] #artGroups{grid-template-rows:var(--group-size)}
   #artGroups button{flex:none}
   #themePicker .modal-head{padding:4px 16px}
   #themePicker .modal-head h2{font-size:22px}

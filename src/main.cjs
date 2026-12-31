@@ -235,6 +235,28 @@ async function install() {
     throw Error('Copied to '+dest+' but could not create the desktop shortcut.')
   return 'Installed. Start Flashbox from your desktop shortcut.'
 }
+// The sale check is read-only. Only real print attempts count toward the
+// persistent failure limit. Polls cannot clear it or an interrupted job.
+async function checkPrintSale({printer,copies=1}={},mode='sale'){
+  if(mode!=='resume'&&(await rescue.breaker()).tripped)throw Error('Print + QR is temporarily paused while staff checks the printer. Choose Digital only or ask staff.')
+  if(await printGuard.pending())throw Error('Printing is paused after an interrupted job. Ask staff to check the printer.')
+  if(mode!=='resume'&&digitalOnly)throw Error('Digital only. Printing is temporarily unavailable.')
+  if(!Number.isInteger(copies)||copies<1||copies>5)throw Error('Choose 1 to 5 copies.')
+  if(typeof printer!=='string'||!printer)throw Error('No printer is configured. Ask staff to check Settings → Devices.')
+  if(!(await printers()).includes(printer))throw Error('Printer is unavailable. Ask staff to check the printer.')
+  if(testing||(!mac&&mode==='poll')){
+    const {error}=inspectPrinter(await readQueues(printer),printer,copies)
+    if(error)throw Error(error)
+  }else{
+    const {printError}=mac?await inspectMac(printer):await preflight(printer,copies)
+    if(printError)throw Error(printError)
+  }
+}
+async function requirePrintSale(plan){
+  try{await checkPrintSale(plan)}
+  catch(e){throw Error('Printer error. '+e.message)}
+}
+
 let printing = false
 async function printSheet({printer,copies,test,rescueTicketId}) {
   if(digitalOnly&&!(test===true&&!restricted()))throw Error('Digital only. Printing is disabled for this session.')
@@ -379,7 +401,7 @@ async function request(event, command, value) {
     case 'rescueResolve': return rescue.mark(value?.ticketId,value?.status)
     case 'breakerStatus': return rescue.breaker()
     case 'breakerReset':
-      if(await printGuard.pending())throw Error('Resolve the interrupted print job first before resuming Print + QR.')
+      await checkPrintSale(value,'resume')
       return rescue.resetBreaker()
     case 'payInfo': return payments.info(value?.cached===true)
     case 'payTest': return payments.test()
@@ -403,28 +425,15 @@ async function request(event, command, value) {
       await fs.mkdir(library,{recursive:true}).catch(()=>{})
       const avail=await freeSpace(library).catch(()=>freeSpace(path.dirname(library))).catch(()=>null)
       if(avail!==null&&avail<128*1024*1024)throw Error('Booth storage is nearly full. Please ask staff for help — no payment was taken.')
-      if(value?.delivery==='print'){
-        if((await rescue.breaker()).tripped)throw Error('Print + QR is temporarily paused while staff checks the printer. Choose Digital only or ask staff.')
-        if(digitalOnly)throw Error('Digital only. Printing is temporarily unavailable.')
-        if(await printGuard.pending())throw Error('Printing is paused after an interrupted job. Ask staff to check the printer.')
-        const targetPrinter=typeof value.printer==='string'?value.printer:''
-        if(!targetPrinter)throw Error('No printer is configured. Ask staff to check Settings → Devices.')
-        if(!(await printers()).includes(targetPrinter))throw Error('Printer is unavailable. Ask staff to check the printer.')
-        if(mac&&!testing){
-          const report=await inspectMac(targetPrinter)
-          if(report.printError)throw Error(report.printError)
-        }else if(!testing){
-          // Check printer health/paper before charging; exact queue-depth wait is handled at print time.
-          const {printError}=await preflight(targetPrinter,1)
-          if(printError)throw Error(printError)
-        }
-      }
+      if(value?.delivery==='print')await requirePrintSale(value)
       return payments.start(value)
     }
     case 'payCheck': return payments.check(value)
     case 'payCancel': return payments.cancel(value)
     case 'payComplete': await payments.complete();return
     case 'payBypass': {
+      if(value?.delivery==='print')await requirePrintSale(value)
+      if(restricted())throw Error('Exit guest mode to use this control.')
       const granted=await payments.bypass(value)
       access?.lock()
       return granted
@@ -474,6 +483,14 @@ async function request(event, command, value) {
       const error = await shell.openPath(library)
       if (error) throw Error(error)
       return
+    }
+    case 'printReady': {
+      try{
+        await checkPrintSale(value,value?.quick?'poll':'sale')
+        return {ready:true}
+      }catch(e){
+        return {ready:false,busy:/too many sheets|still in the queue/i.test(e.message)}
+      }
     }
     case 'printers': return printers()
     case 'pendingPrint':return printGuard.pending()

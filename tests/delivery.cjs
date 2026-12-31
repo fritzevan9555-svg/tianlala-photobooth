@@ -206,6 +206,7 @@ async function check(){
     await w.uncheck('#digitalOnly')
     await click('saveSettings')
     await click('enter')
+    await w.waitForSelector('#choosePrint:enabled')
     assert(await visible('choosePrint')&&await w.isEnabled('#choosePrint')&&!await visible('printSoon'))
     await w.evaluate(()=>{config.artMode='plain';goHome()})
     assert(await visible('chooseDigital')&&!await visible('changeDelivery'))

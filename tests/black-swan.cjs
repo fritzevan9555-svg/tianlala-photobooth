@@ -107,7 +107,15 @@ test('main.cjs black-swan hooks: disk-space guard, breaker pause, rescue voucher
 
   // Unlock operator to grant a cash bypass session (payBypass re-locks automatically)
   await call('operator',{action:'verify',pin:'039519'})
-  await call('payBypass',{delivery:'print',copies:2,source:'cash'})
+  const plan={delivery:'print',copies:2,source:'cash',printer:name}
+  queue.Status=128
+  assert.equal((await call('printReady',plan)).ready,false)
+  await assert.rejects(call('payStart',plan),/Printer error.*offline/i)
+  await assert.rejects(call('payBypass',plan),/Printer error.*offline/i)
+  assert.equal((await call('breakerStatus')).failures,0)
+  queue.Status=0
+  assert.equal((await call('printReady',plan)).ready,true)
+  await call('payBypass',plan)
   await assert.rejects(call('print',{printer:name,copies:2}),/R-[A-HJ-NP-Z2-9]{4}/)
   // Operator-only commands must be rejected while guest/locked
   await assert.rejects(call('rescueList'),/guest mode/i)
@@ -129,6 +137,11 @@ test('main.cjs black-swan hooks: disk-space guard, breaker pause, rescue voucher
   // Pending print must be cleared before breakerReset succeeds
   await assert.rejects(call('breakerReset'),/interrupted/i)
   await call('resolvePrint',(await call('pendingPrint')).id)
-  await call('breakerReset')
+  queue.Status=128
+  await assert.rejects(call('breakerReset',{printer:name}),/offline/i)
+  assert.equal((await call('breakerStatus')).tripped,true)
+  queue.Status=0
+  assert.equal((await call('printReady',{printer:name})).ready,false)
+  await call('breakerReset',{printer:name})
   assert.equal((await call('breakerStatus')).tripped,false)
 })

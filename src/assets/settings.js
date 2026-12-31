@@ -478,11 +478,12 @@ async function refreshBreakerHold(){
     printBreaker=status&&typeof status==='object'?status:{tripped:false,reason:''}
     $('breakerHold').hidden=!printBreaker.tripped
     if(!printBreaker.tripped)return
-    $('breakerReason').textContent='Paused after 2 failed prints ('+(printBreaker.reason||'printer error')+'). Guests can still buy Digital only. Fix the printer and run a Test print, or resume manually.'
+    $('breakerReason').textContent='Paused after 2 failed prints ('+(printBreaker.reason||'printer error')+'). Guests can still buy Digital only. Fix the printer, then run a Test print or use Resume to check it again.'
     $('resetBreaker').onclick=async()=>{
       $('resetBreaker').disabled=true
       try{
-        await call('breakerReset')
+        const printer=preferredQueue($('pickPrinter').value,(await call('printers')).filter(isBoothPrinter))
+        await call('breakerReset',{printer})
         printBreaker={tripped:false,reason:''}
         $('breakerHold').hidden=true
         toast('Print + QR resumed')

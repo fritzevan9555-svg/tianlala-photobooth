@@ -40,7 +40,7 @@ test('inspectMac catches expanded CUPS hard faults without blocking harmless low
   const faults=[
     'cover-open-report','interlock-open','media-needed','media-needed-report',
     'output-area-full','input-tray-missing','marker-supply-empty-error',
-    'unplugged-report','shutdown','hold-new-jobs','media-jam-warning'
+    'unplugged-report','offline-warning','disconnected-warning','shutdown','hold-new-jobs','media-jam-warning'
   ]
   for(const reason of faults){
     const r=await inspectMac('Canon_SELPHY_CP1300',macMock('printer-state=3 printer-is-accepting-jobs=true printer-state-reasons='+reason+' PageSize=4x6'))
@@ -63,6 +63,12 @@ test('inspectMac rejects virtual cups-pdf and file device URIs and PDF/Fax model
     const r=await inspectMac('BoothPrinter',macMock(opts))
     assert.ok(r.printError,'should reject virtual queue: '+opts)
   }
+})
+
+test('an absent USB device overrides a Ready Windows queue',()=>{
+  const p={Name:'Photo',DriverName:'Dye sub',PortName:'USB002',Status:0,JobCount:0,UsbConnected:false}
+  assert.match(inspectPrinter({queues:[p]},p.Name).error,/disconnected/)
+  assert.equal(inspectPrinter({queues:[{...p,UsbConnected:true}]},p.Name).jobs,0)
 })
 
 test('inspectPrinter excludes NUL and SHRFAX virtual ports',()=>{

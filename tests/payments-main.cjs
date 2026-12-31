@@ -225,7 +225,7 @@ test('main.cjs enforces payment entitlement even in windowed mode and preserves 
 
   // Operator PIN bypass grants single-session entitlement (2 copies) and re-locks immediately
   await call('operator',{action:'verify',pin:'123456'})
-  const bypass=await call('payBypass',{delivery:'print',copies:2,source:'cash'})
+  const bypass=await call('payBypass',{delivery:'print',copies:2,source:'cash',printer:printerName})
   assert.equal(bypass.copies,2)
   assert.equal(bypass.source,'cash')
   // Confirm operator auto-locked back!

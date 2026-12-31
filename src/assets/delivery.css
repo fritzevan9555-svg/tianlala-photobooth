@@ -85,6 +85,7 @@
   font-size:clamp(15px,2.15cqw,28px);font-weight:800;padding:.48em 0;
   background:var(--accent);color:var(--deep,var(--home-button));
 }
+#printSoon.fault{background:#a41d2d;color:#fff}
 #choosePrint:disabled .delivery-art{opacity:.55;filter:grayscale(1);transform:translateY(8%) scale(.83)}
 #choosePrint:disabled .delivery-arrow{visibility:hidden}
 #choosePrint:disabled strong,#choosePrint:disabled .delivery-copy{opacity:.78}

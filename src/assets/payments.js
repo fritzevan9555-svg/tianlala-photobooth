@@ -2,7 +2,8 @@
 let payState={enabled:false,paired:false,customPairing:false,configured:false,env:'unconfigured',prices:{digital:5000,print:25000},maxCopies:5,checkoutTimeoutMs:300000}
 let paidSession=null
 let payPollTimer=null,payCountdownTimer=null,payTicket=0,payCurrentRef='',payExpiresAt=0,payPolling=false,payPendingPlan=null
-let bypassDelivery='print',bypassCopies=1,bypassSource='comp'
+let bypassDelivery='print',bypassCopies=1,bypassSource='comp',bypassSubmitting=false
+let printerStopped=false,offlineRetry=null,paymentCheck=null
 
 const paymentsActive=()=>!!payState.enabled
 const payPrices=()=>payState.prices||{digital:5000,print:25000}
@@ -34,9 +35,12 @@ async function refreshPayInfo(cached=false){
 
 function stopPayTimers(){
   payTicket++
+  printerStopped=false
+  clearTimeout(offlineRetry);offlineRetry=null
   clearInterval(payPollTimer);payPollTimer=null
   clearInterval(payCountdownTimer);payCountdownTimer=null
   payPolling=false
+  paymentCheck=null
 }
 
 function setPayStatus(text,cls=''){
@@ -51,6 +55,7 @@ function unlockPaidSession(info){
     fluxpayId:info.fluxpayId||null,
     delivery:info.delivery,
     copies:info.copies,
+    printer:info.printer||'',
     source:info.source||'qris'
   }
   selectedCopies=info.copies
@@ -61,6 +66,7 @@ function unlockPaidSession(info){
 }
 
 function finishPaidUnlock(data){
+  const printer=payPendingPlan?.printer
   stopPayTimers()
   payCurrentRef=''
   $('payCancelBtn').disabled=true
@@ -71,7 +77,7 @@ function finishPaidUnlock(data){
     if($('payment').open)$('payment').close()
     $('payCancelBtn').disabled=false
     $('payStaffBtn').disabled=false
-    unlockPaidSession({...data,source:'qris'})
+    unlockPaidSession({...data,printer,source:'qris'})
   },850)
 }
 
@@ -87,7 +93,8 @@ async function pollPaymentOnce(ticket,ref){
   if(ticket!==payTicket||payPolling||!$('payment').open)return
   payPolling=true
   try{
-    const data=await call('payCheck',ref)
+    paymentCheck=call('payCheck',ref)
+    const data=await paymentCheck
     if(ticket!==payTicket||!$('payment').open)return
     if(data.status==='paid'){
       finishPaidUnlock(data)
@@ -106,11 +113,51 @@ async function pollPaymentOnce(ticket,ref){
   }catch{
     if(ticket===payTicket&&$('payment').open)setPayStatus('Checking connection… keep this screen open.')
   }finally{
-    payPolling=false
+    if(ticket===payTicket){payPolling=false;paymentCheck=null}
   }
 }
 
+// Hide the code immediately, even when a bank status request is running.
+// Wait for a definitive response before allowing another payment.
+async function stopOfflineCheckout(){
+  if(printerStopped||!payCurrentRef||payPendingPlan?.delivery!=='print')return
+  const ref=payCurrentRef,inFlight=paymentCheck
+  stopPayTimers()
+  printerStopped=true
+  const ticket=payTicket
+  $('payQrBox').hidden=true
+  $('payQrImg').removeAttribute('src')
+  $('payCancelBtn').disabled=$('payStaffBtn').disabled=true
+  $('payRetryBtn').hidden=true
+  setPayStatus('Printer error. Checking payment… Please do not pay again.','error')
+  const resolve=async()=>{
+    if(ticket!==payTicket||!$('payment').open)return
+    const data=await call('payCancel',ref).catch(()=>null)
+    if(ticket!==payTicket||!$('payment').open)return
+    if(data?.status==='paid')return finishPaidUnlock(data)
+    if(['cancelled','expired','failed','paid_late'].includes(data?.status)){
+      stopPayTimers()
+      payCurrentRef=''
+      $('payCancelBtn').disabled=$('payStaffBtn').disabled=false
+      if(data.status==='paid_late'){
+        setPayStatus('Printer error. Payment received late. Show staff your reference: '+ref,'paid')
+        return
+      }
+      $('payment').close()
+      toast(printerError)
+      return
+    }
+    setPayStatus('Printer error. Payment status unknown. Please ask staff and do not pay again.','error')
+    offlineRetry=setTimeout(resolve,5000)
+  }
+  const status=await inFlight?.catch(()=>null)
+  if(ticket!==payTicket||!$('payment').open)return
+  if(status?.status==='paid')return finishPaidUnlock(status)
+  await resolve()
+}
+
 async function openPaymentCheckout(kind,copies){
+  const attempt=payTicket
   if(!config.sampleMode){
     if(cameraFailStreak>=3){
       toast('Camera is temporarily unavailable — please ask staff. No payment was taken.')
@@ -136,20 +183,10 @@ async function openPaymentCheckout(kind,copies){
       }
     }
   }
+  if(attempt!==payTicket||paidSession||page!=='home')return
   if(kind==='print'){
-    let raw
-    try{raw=await call('printers')}
-    catch{
-      toast('Could not check the printer right now. Please try again in a moment.')
-      return
-    }
-    const list=raw.filter(isBoothPrinter)
-    const target=preferredQueue(config.pickPrinter,list)
-    if(!target){
-      toast('Printing is unavailable right now. Choose Digital only or ask staff.')
-      return
-    }
-    payPendingPlan={delivery:kind,copies,printer:target}
+    if(!printAvailable()){toast(printerError);return}
+    payPendingPlan={delivery:kind,copies,printer:salePrinter}
   }else{
     payPendingPlan={delivery:kind,copies:1,printer:''}
   }
@@ -178,13 +215,23 @@ async function openPaymentCheckout(kind,copies){
     }
     if(data.status==='paid'){finishPaidUnlock(data);return}
     payCurrentRef=data.referenceId
+    $('payRef').textContent=data.referenceId
+    if(kind==='print'){
+      // QR creation may take seconds. Recheck the actual destination before
+      // showing a scannable code, even if a background poll was successful.
+      const result=await call('printReady',{printer:payPendingPlan.printer,copies,quick:true}).catch(()=>null)
+      if(ticket!==payTicket||!$('payment').open)return
+      if(!result?.ready||!printAvailable()||salePrinter!==payPendingPlan.printer){
+        setPrintStatus(result?.busy?'busy':'error')
+        return
+      }
+    }
     payExpiresAt=data.boothExpiresAt||(Date.now()+(payState.checkoutTimeoutMs||300000))
     const shown=data.totalPayment??data.amount
     $('payAmount').textContent=formatRupiah(shown)
     $('payFeeNote').hidden=!(data.feeBearer==='customer'&&shown>data.amount)
     $('payFeeNote').textContent='Includes '+formatRupiah(shown-data.amount)+' QRIS fee'
     $('paySandbox').hidden=data.env!=='sandbox'
-    $('payRef').textContent=data.referenceId
     $('payQrImg').src=data.qr
     $('payQrBox').hidden=false
     setPayStatus('Scan with any QRIS banking app or e-wallet.')
@@ -193,12 +240,19 @@ async function openPaymentCheckout(kind,copies){
     payPollTimer=setInterval(()=>pollPaymentOnce(ticket,payCurrentRef),3500)
   }catch(e){
     if(ticket!==payTicket||!$('payment').open)return
+    if(kind==='print'&&/Printer error\./i.test(e.message)){
+      setPrintStatus(/too many sheets|still in the queue/i.test(e.message)?'busy':'error')
+      $('payment').close()
+      toast(printerError)
+      return
+    }
     $('payRetryBtn').hidden=false
     setPayStatus(String(e.message||e).replace(/^.*?Error: /,''),'error')
   }
 }
 
 async function cancelPaymentCheckout(expired=false,afterClose=null){
+  if(printerStopped)return
   const ref=payCurrentRef
   stopPayTimers()
   payCurrentRef=''
@@ -232,6 +286,7 @@ $('payment').oncancel=e=>{e.preventDefault();if(!$('payCancelBtn').disabled)canc
 $('payment').onclose=()=>{if(payCurrentRef){const ref=payCurrentRef;stopPayTimers();payCurrentRef='';call('payCancel',ref).catch(()=>{})}}
 
 function paintBypass(){
+  paintPrinter()
   for(const b of all('#bypassDelivery button'))b.setAttribute('aria-pressed',String(b.dataset.delivery===bypassDelivery))
   for(const b of all('#bypassSource button'))b.setAttribute('aria-pressed',String(b.dataset.source===bypassSource))
   $('bypassCopyWrap').hidden=bypassDelivery!=='print'
@@ -248,28 +303,32 @@ function paintBypass(){
   $('bypassConfirm').textContent=bypassSource==='cash'?'Start cash session · '+formatRupiah(amt):'Start free session'
 }
 function openBypassDialog(){
-  bypassDelivery=config.allowPrint?'print':'digital'
+  bypassDelivery=printAvailable()?'print':'digital'
   bypassCopies=1
   bypassSource='comp'
-  $('bypassPrintBtn').disabled=!config.allowPrint||config.fixed==='vstrip'
-  paintBypass()
   $('bypass').showModal()
+  paintBypass()
 }
 all('#bypassDelivery button').forEach(b=>b.onclick=()=>{if(!b.disabled){bypassDelivery=b.dataset.delivery;paintBypass()}})
 all('#bypassSource button').forEach(b=>b.onclick=()=>{bypassSource=b.dataset.source;paintBypass()})
 $('bypassCancel').onclick=()=>{endOperator();$('bypass').close()}
 $('bypass').oncancel=e=>{e.preventDefault();$('bypassCancel').click()}
 $('bypassConfirm').onclick=async()=>{
+  if(bypassSubmitting||bypassDelivery==='print'&&!printAvailable())return
+  bypassSubmitting=true
   $('bypassConfirm').disabled=true
   try{
-    const info=await call('payBypass',{delivery:bypassDelivery,copies:bypassDelivery==='digital'?1:bypassCopies,source:bypassSource})
+    const printer=salePrinter
+    const info=await call('payBypass',{delivery:bypassDelivery,printer,copies:bypassDelivery==='digital'?1:bypassCopies,source:bypassSource})
     $('bypass').close()
     operatorActive=false
     guest=config.guest=!!pinAccess?.kiosk
-    unlockPaidSession(info)
+    unlockPaidSession({...info,printer})
     toast(info.source==='cash'?'Cash session started':'Free session started')
-  }catch(e){showError(e)}
-  finally{$('bypassConfirm').disabled=false}
+  }catch(e){
+    if(/Printer error\./i.test(e.message))setPrintStatus('error')
+    showError(e)
+  }finally{bypassSubmitting=false;paintPrinter()}
 }
 
 function renderPaySettingsState(){

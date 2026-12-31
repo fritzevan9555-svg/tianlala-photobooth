@@ -22,6 +22,23 @@ async function smoke(){
       goHome()
     })
     const tap=id=>w.locator('#'+id).click()
+    await tap('enter')
+    await w.waitForSelector('#choosePrint:enabled')
+    await tap('choosePrint')
+    // Pull a queue while choosing copies, then check that ordinary recovery
+    // requires a positive device check and preserves the delivery screen.
+    await app.evaluate(({BrowserWindow})=>{
+      const wc=BrowserWindow.getAllWindows()[0].webContents
+      globalThis.testPrinterList=wc.getPrintersAsync
+      wc.getPrintersAsync=async()=>[]
+    })
+    await w.waitForFunction(()=>$('choosePrint').disabled&&$('printSoon').textContent==='Printer error'&&!$('copyPicker').open)
+    assert(await w.isEnabled('#chooseDigital'))
+    await app.evaluate(({BrowserWindow})=>{
+      BrowserWindow.getAllWindows()[0].webContents.getPrintersAsync=globalThis.testPrinterList
+    })
+    await w.waitForSelector('#choosePrint:enabled')
+    await tap('changeDelivery')
     for(const [kind,count] of [['vstrip',9],['grid',11],['strip',15]]){
       await tap('enter');await tap('chooseDigital');await w.click('[data-layout='+kind+']')
       await tap('start');await tap('applyArt');await tap('shutter')
@@ -39,12 +56,22 @@ async function smoke(){
     }
     await tap('enter');await tap('choosePrint');await tap('copyConfirm')
     await w.click('[data-layout=single]');await tap('start');await tap('applyArt');await tap('shutter')
-    await w.waitForSelector('#themePicker');await tap('applyArt')
+    await w.waitForSelector('#themePicker')
+    await w.locator('[data-sticker]').first().click()
+    const preview=await w.locator('#artPreview').boundingBox()
+    const sticker=await w.locator('#artPreview .current').boundingBox()
+    await w.mouse.move(sticker.x+sticker.width/2,sticker.y+sticker.height/2)
+    await w.mouse.down()
+    await w.mouse.move(preview.x+preview.width*.52,preview.y+preview.height*.57,{steps:8})
+    assert(await w.evaluate(()=>getSelection().isCollapsed&&getComputedStyle($('artPreview')).userSelect==='none'&&
+      Math.abs(selected().x-.52)<.03),'Sticker should move without selecting the photo')
+    await w.mouse.up()
+    await tap('applyArt')
     await tap('print');await tap('sendPrint')
     await w.waitForSelector('#printer',{state:'hidden',timeout:60000})
     assert((await fs.stat(path.join(cwd,'tests/results/sheet.pdf'))).size>1000)
     assert.deepEqual(errors,[])
-    console.log('PASS packaged app launch, animated Strip, 4-Grid, 6-Grid, local QR and simulated PDF print')
+    console.log('PASS packaged app launch, offline banner and recovery, sticker drag, animated Strip, 4-Grid, 6-Grid, local QR and simulated PDF print')
   }finally{await app.close()}
 }
 smoke().catch(e=>{console.error(e);process.exitCode=1})

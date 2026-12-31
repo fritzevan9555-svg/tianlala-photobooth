@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"
+     xmlns:bal="http://schemas.microsoft.com/wix/BalExtension">
+  <Bundle Name="Tianlala Flashbox" Manufacturer="Tianlala Serpong"
+          Version="$(var.Version)" UpgradeCode="CB388C92-CF26-4D81-83A4-4CFFC72CF845"
+          IconSourceFile="src\assets\Flashbox.ico" Compressed="yes">
+    <BootstrapperApplicationRef Id="WixStandardBootstrapperApplication.HyperlinkLicense">
+      <bal:WixStandardBootstrapperApplication LicenseUrl="" SuppressOptionsUI="yes" />
+    </BootstrapperApplicationRef>
+    <Chain>
+      <MsiPackage SourceFile="Flashbox-Setup.msi" DisplayInternalUI="no" Vital="yes" />
+    </Chain>
+  </Bundle>
+</Wix>

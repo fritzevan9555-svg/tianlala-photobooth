@@ -42,3 +42,18 @@ if ($LASTEXITCODE) { throw 'Installer compilation failed' }
 & (Join-Path $tools 'light.exe') -nologo -spdb -out (Join-Path $work.FullName 'Flashbox-Setup.msi') $obj
 if ($LASTEXITCODE) { throw 'Installer linking or validation failed' }
 Copy-Item -LiteralPath (Join-Path $work.FullName 'Flashbox-Setup.msi') -Destination 'Flashbox-Setup.msi' -Force
+
+# The EXE embeds the same per-user MSI. Extract it back out before publishing.
+$bal = Join-Path $tools 'WixBalExtension.dll'
+$bundleObj = Join-Path $work.FullName 'Bundle.wixobj'
+& (Join-Path $tools 'candle.exe') -nologo -ext $bal "-dVersion=$version" -out $bundleObj 'installer\Bundle.wxs'
+if ($LASTEXITCODE) { throw 'Setup EXE compilation failed' }
+& (Join-Path $tools 'light.exe') -nologo -ext $bal -spdb -out 'Flashbox-Setup.exe' $bundleObj
+if ($LASTEXITCODE) { throw 'Setup EXE linking failed' }
+$extract = Join-Path $work.FullName 'bundle-check'
+& (Join-Path $tools 'dark.exe') -nologo -x $extract 'Flashbox-Setup.exe' -o (Join-Path $work.FullName 'extracted.wxs')
+if ($LASTEXITCODE) { throw 'Setup EXE extraction failed' }
+$inside = @(Get-ChildItem -LiteralPath $extract -Recurse -Filter '*.msi' -File)
+if ($inside.Count -ne 1 -or (Get-FileHash -LiteralPath $inside[0].FullName).Hash -ne (Get-FileHash -LiteralPath 'Flashbox-Setup.msi').Hash) {
+    throw 'Setup EXE does not contain exactly the verified Flashbox MSI'
+}

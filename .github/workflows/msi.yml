@@ -68,21 +68,34 @@ jobs:
           $msiAsar = (Get-FileHash -LiteralPath $found[0].FullName -Algorithm SHA256).Hash
           if ($origAsar -ne $msiAsar) { throw "MSI app.asar mismatch: expected $origAsar, got $msiAsar" }
           Write-Host "Verified MSI app.asar SHA-256: $msiAsar ($($found[0].FullName))"
-      - name: Attach Flashbox-Setup.msi and update SHA256.txt
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Test printer checks and checkout with simulated hardware
+        shell: pwsh
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          if ($LASTEXITCODE) { throw 'Could not install test dependencies' }
+          node --test --test-concurrency=1 tests/black-swan.cjs tests/printer-sales.cjs tests/hardware-reliability.cjs tests/direct-print.cjs tests/payments-main.cjs
+          if ($LASTEXITCODE) { throw 'Printer or payment check failed' }
+      - name: Attach verified Windows installers and update SHA256.txt
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $msiHash = (Get-FileHash -LiteralPath 'Flashbox-Setup.msi' -Algorithm SHA256).Hash.ToLower()
-          gh release upload $env:TAG -R $env:GITHUB_REPOSITORY 'Flashbox-Setup.msi'
-          if ($LASTEXITCODE) { throw 'Failed to upload Flashbox-Setup.msi' }
+          $exeHash = (Get-FileHash -LiteralPath 'Flashbox-Setup.exe' -Algorithm SHA256).Hash.ToLower()
+          gh release upload $env:TAG -R $env:GITHUB_REPOSITORY 'Flashbox-Setup.msi' 'Flashbox-Setup.exe'
+          if ($LASTEXITCODE) { throw 'Failed to upload Windows installers' }
           $shaPath = '.build\SHA256.txt'
           if (Test-Path -LiteralPath $shaPath) { Remove-Item -LiteralPath $shaPath -Force }
           $lines = @()
           gh release download $env:TAG -R $env:GITHUB_REPOSITORY --pattern 'SHA256.txt' --dir '.build' --clobber 2>$null
           if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $shaPath)) {
-            $lines = @(Get-Content -LiteralPath $shaPath | Where-Object { $_ -and ($_ -notmatch '\s+Flashbox-Setup\.msi$') })
+            $lines = @(Get-Content -LiteralPath $shaPath | Where-Object { $_ -and ($_ -notmatch '\s+Flashbox-Setup\.(msi|exe)$') })
           }
           $lines += "$msiHash  Flashbox-Setup.msi"
+          $lines += "$exeHash  Flashbox-Setup.exe"
           $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
           [System.IO.File]::WriteAllText((Join-Path (Get-Location).Path $shaPath), (($lines -join "`n") + "`n"), $utf8NoBom)
           gh release upload $env:TAG -R $env:GITHUB_REPOSITORY $shaPath --clobber

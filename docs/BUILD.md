@@ -18,7 +18,7 @@ The build checks the Electron 45.8.2 archive against a pinned SHA-256 and packs 
 | --- | --- |
 | `.\build.ps1` | Runnable `Flashbox` folder |
 | `.\build.ps1 -Zip` | Folder, portable ZIP and `.build\SHA256.txt` |
-| `.\build.ps1 -Installer` | All of the above and a per-user MSI with a desktop shortcut |
+| `.\build.ps1 -Installer` | All of the above plus the per-user MSI and an offline setup EXE containing the same MSI |
 
 The MSI build uses the checksum-pinned [WiX Toolset 3.14.1 binaries](https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm). Both packages start from a fresh runtime archive. Build only from a reviewed checkout. Everything in `src` is distributed, including any files ignored by Git.
 
@@ -35,7 +35,7 @@ node node_modules/@electron/asar/bin/asar.mjs pack src .build/app.asar
 node installer/mac.mjs
 ~~~
 
-For official releases, the **Mac disk images** workflow takes the draft release ID and verified Windows ZIP SHA-256. Run it from the same main commit as the draft. Each runner reuses the verified `app.asar`, checks the mounted copy byte for byte and uploads its tested image to the draft. Verify all four package hashes and attach SHA256.txt before publication. The workflow does not publish the release. The images have no Apple Developer ID signature or notarization.
+For official releases, the **Mac disk images** workflow takes the draft release ID and verified Windows ZIP SHA-256. Run it from the same main commit as the draft. Each runner reuses the verified `app.asar`, checks the mounted copy byte for byte and uploads its tested image to the draft. Verify all five package hashes and attach SHA256.txt before publication. The workflow does not publish the release. The images have no Apple Developer ID signature or notarization.
 
 If an Apple silicon runner is unavailable, the **universal** workflow target builds both slices on an Intel Mac. It uses the same Apple silicon download name. The workflow verifies both architectures in the mounted executable and framework, then runs the app on the host processor. For a local universal build, use `FLASHBOX_UNIVERSAL=1 node installer/mac.mjs`.
 
@@ -53,6 +53,8 @@ node tests/reliability.cjs --fast
 ~~~
 
 The packaged `--self-test` mode uses Chromium's synthetic camera, a simulated printer list, simulated paper settings and PDF output. The direct print tests run the production handler with substitute Windows and Electron responses. The rollout test installs a copy and a shortcut inside its own test directory. The cloud tests use Miniflare. For timed countdowns, drop `--fast`. Set `FLASHBOX_CYCLES` to change the number of sessions.
+
+**Printer monitoring.** Run `node tests/printer-sales.cjs` to simulate unplugging during checkout, late status replies, payment confirmation, and reconnects. These tests use local fixtures and never create real payments.
 
 **Guest delivery.** Run `node tests/delivery.cjs` to check the Print + QR and Digital only paths in a disposable profile. It tests six screen sizes, retakes, QR sharing, a simulated print, blocked digital print requests and the saved operator setting. Screenshots appear in `tests/results/delivery-*.png`.
 

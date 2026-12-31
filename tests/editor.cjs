@@ -57,6 +57,8 @@ async function test(){
     await p.mouse.move(box.x+initial.x*box.width,box.y+initial.y*box.height)
     await p.mouse.down()
     await p.mouse.move(box.x+.20*box.width,box.y+.57*box.height,{steps:6})
+    assert(await p.evaluate(()=>getSelection().isCollapsed&&getComputedStyle($('artPreview')).userSelect==='none'&&
+      all('#artPreview img').every(img=>!img.draggable)),'Dragging must leave the photo unselected')
     await p.mouse.up()
     assert(await p.evaluate(()=>Math.abs(selected().x-.2)<.03))
     await click('#copySticker');await click('#removeSticker')
@@ -106,7 +108,7 @@ async function test(){
     console.log('PASS placement, size, angle, dragging, duplicate, undo, categories, design serialization and persistent defaults')
     await p.evaluate(async()=>{
       guest=true;await call('guest',true)
-      $('enter').click();$('choosePrint').click();$('copyConfirm').click();start();await $('shutter').onclick()
+      $('enter').click();await checkSalePrinter();$('choosePrint').click();await $('copyConfirm').onclick();start();await $('shutter').onclick()
     })
     await p.waitForSelector('#themePicker',{timeout:20000})
     await click('#artGroups button:has-text("Love")');await click('[data-sticker="8"]')

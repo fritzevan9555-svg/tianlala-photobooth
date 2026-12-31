@@ -118,9 +118,7 @@ function paintHome(c,skipPoster=false) {
   $('enter').style.backgroundColor=c.startColor
   $('enter').style.color=contrast(c.startColor)
   $('delivery').hidden=!ask
-  $('choosePrint').disabled=!c.allowPrint||c.fixed==='vstrip'||printBreaker.tripped
-  $('printSoon').hidden=c.allowPrint&&!printBreaker.tripped
-  $('printDescription').textContent=printBreaker.tripped?'Print + QR paused while staff checks the printer.':!c.allowPrint?'Printing is temporarily unavailable.':c.fixed==='vstrip'?'Strip is available for digital only.':'Get a 4 × 6 print and a digital copy.'
+  paintPrinter(c)
   $('printPrice').textContent=formatRupiah(payPrices().print)+' / sheet'
   $('digitalPrice').textContent=formatRupiah(payPrices().digital)
   $('printPrice').hidden=$('digitalPrice').hidden=!paymentsActive()
@@ -158,8 +156,9 @@ function goHome() {
   if($('copyPicker').open)$('copyPicker').close()
   if($('payment').open)$('payment').close()
   if($('bypass').open)$('bypass').close()
-  call('resetMedia',{digitalOnly:!config.allowPrint})
+  resetPrinterMonitor()
   call('endSession',{reason:'reset'}).catch(()=>{})
+  call('resetMedia',{digitalOnly:!config.allowPrint})
   if(isMotion()||layout==='vstrip')layout='strip'
   photos=[];edit=null;retaking=-1;saved='';busy=false
   $('retakes').replaceChildren();$('filters').replaceChildren()
@@ -167,13 +166,7 @@ function goHome() {
   for (const id of ['result','sheet','paper']) $(id).getContext('2d').clearRect(0,0,$(id).width,$(id).height)
   navigate('home')
   paintHome(config)
-  call('breakerStatus').then(s=>{
-    const next=s&&typeof s==='object'?s:{tripped:false,reason:''}
-    if(next.tripped!==printBreaker.tripped||next.reason!==printBreaker.reason){
-      printBreaker=next
-      if(page==='home')paintHome(config)
-    }
-  }).catch(()=>{})
+  checkSalePrinter()
 }
 let pickedBeforeCamera=false
 function pickFrame(design=config){
@@ -182,6 +175,7 @@ function pickFrame(design=config){
   openEditor('frames',false,design)
 }
 function beginSession(){
+  monitorPrinter()
   lastActive=Date.now()
   delivery=null
   selectedCopies=1
@@ -228,13 +222,22 @@ function confirmPrintDelivery(copies){
   if(config.fixed)pickFrame()
   else paintHome(config,true)
 }
-$('copyConfirm').onclick=()=>{
-  if(!$('copyPicker').open)return
+$('copyConfirm').onclick=async()=>{
+  if(!$('copyPicker').open||!printAvailable()||$('copyConfirm').disabled)return
   lastActive=Date.now()
   const copies=draftCopies
+  if(paymentsActive()){
+    $('copyPicker').close()
+    return openPaymentCheckout('print',copies)
+  }
+  const generation=printerGeneration,printer=salePrinter
+  $('copyConfirm').disabled=true
+  const result=await call('printReady',{printer,copies}).catch(()=>null)
+  $('copyConfirm').disabled=false
+  if(!$('copyPicker').open||generation!==printerGeneration)return
+  if(!result?.ready||printer!==salePrinter)return setPrintStatus(result?.busy?'busy':'error')
   $('copyPicker').close()
-  if(paymentsActive())openPaymentCheckout('print',copies)
-  else confirmPrintDelivery(copies)
+  confirmPrintDelivery(copies)
 }
 $('copyPicker').onkeydown=e=>{
   if(e.key>='1'&&e.key<='5'){
@@ -252,7 +255,7 @@ $('copyPicker').onkeydown=e=>{
 }
 function chooseDelivery(kind){
   if(page!=='home'||$('delivery').hidden||!hasDeliveryScreen(config)||previewing||studio)return
-  if(kind!=='digital'&&!(kind==='print'&&config.allowPrint&&!printBreaker.tripped&&config.fixed!=='vstrip'))return
+  if(kind!=='digital'&&!(kind==='print'&&printAvailable()))return
   lastActive=Date.now()
   if(kind==='print'){openCopyPicker();return}
   if(paymentsActive()){openPaymentCheckout('digital',1);return}
@@ -726,7 +729,7 @@ function isBoothPrinter(name) {
 }
 function preferredQueue(preference,choices){
   if(preference!=='auto')return preference
-  const matches=choices.filter(name=>/SELPHY CP1\d00/i.test(name))
+  const matches=choices.filter(name=>/SELPHY[ _-]+CP1\d00/i.test(name))
   return matches.length===1?matches[0]:''
 }
 async function printPreview(input,test=false,rescueTicket=null) {
@@ -736,8 +739,11 @@ async function printPreview(input,test=false,rescueTicket=null) {
   try {
   testPrinting=test
   activeRescueTicket=rescueTicket?.ticketId||''
+  // Keep the original paid destination even when the OS removes its queue.
+  // Submission still verifies it and creates a reprint claim if it is missing.
+  const paidPrinter=!test&&!rescueTicket&&from==='review'&&paidSession?.delivery==='print'&&paidSession.printer
   let choices
-  try{choices=await call('printers')}
+  try{choices=paidPrinter?[paidPrinter]:await call('printers')}
   catch{
     if(ticket===runId&&page===from&&detail===detailName&&source===(test?draft:edit))
       toast('Could not check the printer right now. Please try again in a moment.')
@@ -747,9 +753,9 @@ async function printPreview(input,test=false,rescueTicket=null) {
     (test||rescueTicket?!$('settings').open:!canPrint()||!!document.querySelector('dialog[open]')))return
   const printers=choices.filter(isBoothPrinter)
   const preferred=test?draft.pickPrinter:config.pickPrinter
-  const auto=preferredQueue(preferred,printers)
+  const auto=paidPrinter||preferredQueue(preferred,printers)
   if(guest&&!printers.includes(auto)){
-    toast('Printing is unavailable. Save your photos and ask the operator for a reprint.')
+    toast('Printer error. Save your photos and ask staff for a reprint.')
     return
   }
   makeSheet(input)
@@ -762,7 +768,7 @@ async function printPreview(input,test=false,rescueTicket=null) {
   $('printRescueBox').hidden=true
   $('destination').onchange()
   if(rescueTicket)$('copies').disabled=true
-  $('destination').parentElement.hidden=guest
+  $('destination').parentElement.hidden=guest||!!paidPrinter
   $('printer').showModal()
   } finally {openingPrint=false}
 }
@@ -802,7 +808,7 @@ $('sendPrint').onclick=async()=>{
     const friendly=paidSession&&/too many sheets are waiting/i.test(clean)
       ?'Printer is busy finishing the last order. Wait a moment and tap Print again — your payment is saved.'
       :clean
-    $('printInfo').textContent=(saved?'Photo saved. ':'')+friendly
+    $('printInfo').textContent=(saved?'Photo saved. ':'')+(claim?'Printer error. Show your claim code to staff.':friendly)
     if(claim){
       $('printRescueCode').textContent=claim
       const n=Number($('copies').value)||selectedCopies||1
@@ -929,6 +935,7 @@ async function init() {
   } catch(e){showError(e)}
   finally {
     goHome()
+    setInterval(monitorPrinter,5000)
     document.body.classList.remove('booting')
     $('app').inert=false
     refreshPayInfo(false)

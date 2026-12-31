@@ -37,7 +37,7 @@ async function check(){
     })
     await resize(1366,768)
     await screenshot('velvet-welcome')
-    await w.evaluate(()=>{$('enter').click();$('choosePrint').click();$('copyConfirm').click()})
+    await w.evaluate(async()=>{$('enter').click();await checkSalePrinter();$('choosePrint').click();await $('copyConfirm').onclick()})
     for(const [x,y] of [[1366,768],[1280,720],[940,620],[768,1024],[1080,1920],[1920,1080],[1024,768],[680,520]]){
       await resize(x,y)
       const metrics=await w.evaluate(()=>{
@@ -56,7 +56,7 @@ async function check(){
     await w.evaluate(()=>{config.skin='noir';paintHome(config,true);choose('grid')})
     await screenshot('noir')
     await w.evaluate(async()=>{
-      config.skin='match';config.sampleMode=true;goHome();$('enter').click();$('choosePrint').click();$('copyConfirm').click();choose('strip')
+      config.skin='match';config.sampleMode=true;goHome();$('enter').click();await checkSalePrinter();$('choosePrint').click();await $('copyConfirm').onclick();choose('strip')
       draft=copyConfig(config);$('previewLayout').value='strip'
       await $('reuseLogo').onclick()
       if(draft.logo.width!==968)throw Error('Missing brand logo')

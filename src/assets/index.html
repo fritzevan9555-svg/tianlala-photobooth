@@ -21,6 +21,7 @@
   <script src="motion.js" defer></script>
   <script src="operator.js" defer></script>
   <script src="payments.js" defer></script>
+  <script src="print-status.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body class="booting">
@@ -52,8 +53,8 @@
       <h2 id="deliveryHeading">Print or <span>digital?</span></h2>
       <p>Choose how to get your photos</p>
       <div class="delivery-options">
-        <button id="choosePrint">
-          <span id="printSoon" data-icon="print" hidden>Coming soon</span>
+        <button id="choosePrint" disabled>
+          <span id="printSoon" data-icon="print" aria-live="polite">Checking printer…</span>
           <span class="delivery-art" aria-hidden="true">
             <span class="small-print"><img data-demo="0" alt=""></span>
             <span class="grid-print"><img data-demo="3" alt=""><img data-demo="1" alt=""><img data-demo="2" alt=""><img data-demo="4" alt=""></span>

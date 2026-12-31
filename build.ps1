@@ -43,6 +43,8 @@ if ($Zip -or $Installer) {
         & .\installer\package.ps1 -Source $clean
         $setupHash = (Get-FileHash -LiteralPath 'Flashbox-Setup.msi' -Algorithm SHA256).Hash
         "$setupHash  Flashbox-Setup.msi" | Add-Content -LiteralPath .build\SHA256.txt -Encoding ASCII
+        $exeHash = (Get-FileHash -LiteralPath 'Flashbox-Setup.exe' -Algorithm SHA256).Hash
+        "$exeHash  Flashbox-Setup.exe" | Add-Content -LiteralPath .build\SHA256.txt -Encoding ASCII
     }
 }
 Get-Item -LiteralPath 'Flashbox\Flashbox.exe' | Select-Object FullName, Length

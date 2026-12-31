@@ -52,8 +52,21 @@ foreach($p in $q) {
   }
 }
 try {
-  $offline=@(Get-CimInstance Win32_Printer -OperationTimeoutSec 2 | Where-Object { $_.WorkOffline -or $_.PrinterStatus -eq 7 } | Select-Object -ExpandProperty Name)
+  $devices=@(Get-CimInstance Win32_Printer -OperationTimeoutSec 2)
+  $offline=@($devices | Where-Object { $_.WorkOffline -or $_.PrinterStatus -eq 7 } | Select-Object -ExpandProperty Name)
   foreach($p in $q){ if($offline -contains $p.Name) { $p.Status=$p.Status -bor 128 } }
+  # Some Windows queues stay Ready after unplugging. Where the spooler
+  # exposes the physical USB ID, verify that exact device, not a similar one.
+  $usb=@($devices | Where-Object { $_.Name -in $q.Name -and $_.PNPDeviceID -match '^USB(PRINT)?\\' })
+  if($usb.Count){
+    $present=@(Get-CimInstance Win32_PnPEntity -OperationTimeoutSec 2 -Filter "DeviceID LIKE 'USB%'" |
+      Where-Object { $_.Present -and (-not $_.ConfigManagerErrorCode) } | Select-Object -ExpandProperty DeviceID)
+    foreach($device in $usb){
+      foreach($p in $q){
+        if($p.Name -eq $device.Name){$p | Add-Member -NotePropertyName UsbConnected -NotePropertyValue ($present -contains $device.PNPDeviceID)}
+      }
+    }
+  }
 } catch {}
 $cp=$null
 if ($q.Name -match "SELPHY CP1000" -or $q.DriverName -match "SELPHY CP1000") {
@@ -85,6 +98,7 @@ function inspectPrinter(data,printer,copies=1) {
   if(!Number.isSafeInteger(status)||status<0||!Number.isSafeInteger(queue.JobCount)||queue.JobCount<0)return unknown
   if(/^(?:FILE|PORTPROMPT|NUL|SHRFAX):$/i.test(queue.PortName)||/PDF|XPS|OneNote|Fax|Generic \/ Text Only/i.test(printer+' '+queue.DriverName))
     return {error:'Select a physical photo printer for direct printing.'}
+  if(queue.UsbConnected===false)return {error:'The selected USB printer is disconnected. Check power and cable.'}
   if (/SELPHY CP1000/i.test(printer+' '+queue.DriverName) && /^USB/i.test(queue.PortName) && data.cp1000!==true)
     return {error:'The SELPHY CP1000 queue exists but its USB connection was not detected. Check power and cable.'}
   const faults=[[1,'paused'],[4,'pending removal'],[8,'paper jam'],[16,'out of paper'],[32,'manual feed required'],

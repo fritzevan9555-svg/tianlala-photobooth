@@ -35,7 +35,7 @@ async function inspectMac(printer,execute=cups){
     const hardFault=reasons.some(r=>{
       if(r==='none')return false
       const base=r.replace(/-(?:report|error)$/,'')
-      if(/(?:^|-)jam(?:-|$)/.test(base))return true
+      if(/(?:^|-)jam(?:-|$)|offline|unplugged|disconnected|not-connected/.test(base))return true
       if(base.endsWith('-warning'))return false
       return /(?:offline|paused|error|empty|door-open|cover-open|interlock-open|media-needed|output-area-full|input-tray-missing|unplugged|stopped|shutdown|hold-new-jobs)/.test(base)
     })

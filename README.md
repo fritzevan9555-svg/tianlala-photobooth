@@ -4,7 +4,7 @@
 
 **Animated photo strips. Full 4 × 6 prints. One QR code for the whole album.**
 
-[**Download for Windows x64**](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Setup.msi) &nbsp; · &nbsp; [Portable ZIP](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Windows.zip) &nbsp; · &nbsp; [Release notes & checksums](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest)
+[**Windows x64 Setup EXE**](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Setup.exe) &nbsp; · &nbsp; [MSI](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Setup.msi) &nbsp; · &nbsp; [Portable ZIP](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Windows.zip) &nbsp; · &nbsp; [Release notes & checksums](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest)
 
 [**Mac · Apple silicon**](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Mac-Apple-Silicon.dmg) &nbsp; · &nbsp; [**Mac · Intel**](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases/latest/download/Flashbox-Mac-Intel.dmg)
 
@@ -16,7 +16,11 @@
 
 Flashbox is a Windows and Mac photo booth built for Tianlala Serpong. Guests can choose a 6-photo grid, a 4-photo grid or a single photo, retake any shot, decorate the frame, print a full 4 × 6 sheet and save the whole session to a phone. Capture, editing and printing work offline. The official Windows release connects to the shared Serpong download service automatically, so guests can use mobile data.
 
-> **Flashbox 1.5.4** · [Published releases](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases)
+> **Flashbox 1.5.5** · [Published releases](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases)
+>
+> **Live printer checks.** Flashbox checks the selected printer every five seconds while taking orders. A red **Printer error** banner disables Print + QR and keeps Digital only available. Printing returns after a successful check. Existing interrupted jobs and repeated failures still need staff attention.
+>
+> **Larger sticker controls.** Larger tabs, categories, editing controls and navigation buttons. Dragging a sticker keeps the photo clear.
 >
 > **Instant saved theme on launch.** Eliminated the 1-second flash of the default white screen on startup — your saved theme renders immediately while the payment status check runs in the background.
 >

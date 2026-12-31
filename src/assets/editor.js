@@ -181,6 +181,8 @@ function artPoint(e){
 }
 $('artPreview').onpointerdown=e=>{
   if(studio?.tab!=='stickers'||!e.isPrimary||e.button!==0||artPointer)return
+  e.preventDefault()
+  e.currentTarget.focus({preventScroll:true})
   const pt=artPoint(e), box=e.currentTarget.getBoundingClientRect()
   const hit=placed().findLastIndex(s=>{
     const size=Math.max(36,s.size*Math.min(box.width,box.height))

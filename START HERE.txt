@@ -1,4 +1,4 @@
-TIANLALA PHOTOBOOTH  /  FLASHBOX 1.5.4
+TIANLALA PHOTOBOOTH  /  FLASHBOX 1.5.5
 Windows x64 and macOS  •  Operator guide
 
 MAC INSTALLATION
@@ -222,6 +222,14 @@ remembers an unconfirmed job across restarts. Leave guest mode, open Settings
 > Devices and select Review interrupted print. Check whether the sheet came
 out and let the queue clear before resuming. Resuming never sends a copy.
 Use Gallery for an operator reprint only if needed.
+
+While sales are open, Flashbox checks the selected printer every five seconds.
+If it cannot verify the printer, the card shows "Printer error" and guests
+can still choose Digital only. An ordinary disconnect clears after a successful
+check. For an interrupted job or two failed prints, check the tray and queue,
+then use Devices to review the job and test the printer before resuming.
+After a disconnect during QRIS checkout, wait for the payment status before
+paying again. Give staff the R-XXXX code if a paid print fails.
 
 Select the printer by name if you have multiple SELPHY queues. Direct prints
 require verified 4 × 6 or postcard paper. Unknown printer status, a paused
