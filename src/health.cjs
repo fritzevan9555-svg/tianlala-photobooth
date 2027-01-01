@@ -53,8 +53,15 @@ foreach($p in $q) {
 }
 try {
   $devices=@(Get-CimInstance Win32_Printer -OperationTimeoutSec 2)
-  $offline=@($devices | Where-Object { $_.WorkOffline -or $_.PrinterStatus -eq 7 } | Select-Object -ExpandProperty Name)
-  foreach($p in $q){ if($offline -contains $p.Name) { $p.Status=$p.Status -bor 128 } }
+  foreach($p in $q){
+    $d=$devices | Where-Object { $_.Name -eq $p.Name } | Select-Object -First 1
+    if($d){
+      if($d.WorkOffline -or $d.PrinterStatus -eq 7){ $p.Status=$p.Status -bor 128 }
+      if($null -ne $d.DetectedErrorState){ $p | Add-Member -Force -NotePropertyName DetectedErrorState -NotePropertyValue ([int]$d.DetectedErrorState) }
+      if($null -ne $d.ExtendedDetectedErrorState){ $p | Add-Member -Force -NotePropertyName ExtendedDetectedErrorState -NotePropertyValue ([int]$d.ExtendedDetectedErrorState) }
+      if($null -ne $d.ExtendedPrinterStatus){ $p | Add-Member -Force -NotePropertyName ExtendedPrinterStatus -NotePropertyValue ([int]$d.ExtendedPrinterStatus) }
+    }
+  }
   # Some Windows queues stay Ready after unplugging. Where the spooler
   # exposes the physical USB ID, verify that exact device, not a similar one.
   $usb=@($devices | Where-Object { $_.Name -in $q.Name -and $_.PNPDeviceID -match '^USB(PRINT)?\\' })
@@ -94,17 +101,26 @@ function inspectPrinter(data,printer,copies=1) {
   if(!Array.isArray(data?.queues))return unknown
   const queue=data.queues.find(p=>p?.Name===printer)
   if(!queue)return {error:'The selected printer is missing. Check its connection and refresh the device list.'}
-  const status=queue.Status
+  let status=queue.Status
   if(!Number.isSafeInteger(status)||status<0||!Number.isSafeInteger(queue.JobCount)||queue.JobCount<0)return unknown
+  // Win32_Printer error properties can report paper/ink faults even when Get-Printer leaves Status at 0.
+  const detectedMap={4:16,6:262144,7:4194304,8:8,9:128,10:1048576,11:2048}
+  const extendedErrorMap={4:16,6:262144,7:4194304,8:8,9:1048576,10:2048,11:64,12:524288,13:1048576,14:2097152,15:8388608}
+  const extendedStatusMap={7:128,8:1,9:2,11:4096,18:32}
+  if(Number.isSafeInteger(queue.DetectedErrorState)&&detectedMap[queue.DetectedErrorState])status|=detectedMap[queue.DetectedErrorState]
+  if(Number.isSafeInteger(queue.ExtendedDetectedErrorState)&&extendedErrorMap[queue.ExtendedDetectedErrorState])status|=extendedErrorMap[queue.ExtendedDetectedErrorState]
+  if(Number.isSafeInteger(queue.ExtendedPrinterStatus)&&extendedStatusMap[queue.ExtendedPrinterStatus])status|=extendedStatusMap[queue.ExtendedPrinterStatus]
   if(/^(?:FILE|PORTPROMPT|NUL|SHRFAX):$/i.test(queue.PortName)||/PDF|XPS|OneNote|Fax|Generic \/ Text Only/i.test(printer+' '+queue.DriverName))
     return {error:'Select a physical photo printer for direct printing.'}
   if(queue.UsbConnected===false)return {error:'The selected USB printer is disconnected. Check power and cable.'}
   if (/SELPHY CP1000/i.test(printer+' '+queue.DriverName) && /^USB/i.test(queue.PortName) && data.cp1000!==true)
     return {error:'The SELPHY CP1000 queue exists but its USB connection was not detected. Check power and cable.'}
-  const faults=[[1,'paused'],[4,'pending removal'],[8,'paper jam'],[16,'out of paper'],[32,'manual feed required'],
-    [64,'paper problem'],[128,'offline'],[2048,'output tray full'],[4096,'unavailable'],[262144,'out of ink or toner'],
-    [524288,'a page could not be printed'],[1048576,'needs attention'],[2097152,'out of memory'],[4194304,'door open'],
-    [8388608,'unknown server status'],[33554432,'print server offline'],[67108864,'driver update required'],[2,'printer error']]
+  // Check specific physical faults before generic paused/needs-attention/error flags.
+  const faults=[[8,'paper jam'],[16,'out of paper sheets'],[262144,'out of ink cassette or toner'],
+    [4194304,'door open'],[2048,'output tray full'],[64,'paper problem'],[32,'manual feed required'],
+    [128,'offline'],[4096,'unavailable'],[524288,'a page could not be printed'],[2097152,'out of memory'],
+    [8388608,'unknown server status'],[33554432,'print server offline'],[67108864,'driver update required'],
+    [4,'pending removal'],[1,'paused'],[1048576,'needs attention'],[2,'printer error']]
   for (const [flag,reason] of faults) if(status&flag)return {error:'Printer reports '+reason+'. Check the printer before trying again.'}
   if(queue.JobCount+copies>5)return {error:'Too many sheets are waiting. Check the Windows print queue before sending more.'}
   if(queue.JobCount){
@@ -112,14 +128,20 @@ function inspectPrinter(data,printer,copies=1) {
     if(!Array.isArray(jobs)||jobs.length!==queue.JobCount||jobs.some(s=>typeof s!=='string'||!s))return unknown
     // PrintManagement returns named flag combinations on most systems, but
     // the CIM provider can return a decimal bitmask instead.
-    if(jobs.some(s=>{
+    const badJobs=jobs.filter(s=>{
       if(/^\d+$/.test(s)){
         const flags=Number(s)
         return flags>32767||!!(flags&(1|2|4|32|64|512|1024))
       }
       return s.split(',').some(flag=>!/^(Normal|Spooling|Printing|Printed|Deleted|Restarted|Complete|Retained|RenderingLocally)$/i.test(flag.trim()))
-    }))
+    })
+    if(badJobs.length){
+      const paperOut=badJobs.some(s=>/^\d+$/.test(s)?(Number(s)<=32767&&!!(Number(s)&64)):s.split(',').some(f=>/^(?:PaperOut|NoPaper|PaperProblem)$/i.test(f.trim())))
+      if(paperOut)return {error:'Printer reports out of paper sheets. Refill the paper cassette and check the Windows print queue.'}
+      const inkOut=badJobs.some(s=>!/^\d+$/.test(s)&&s.split(',').some(f=>/^(?:OutOfInk|NoInk|InkOut)$/i.test(f.trim())))
+      if(inkOut)return {error:'Printer reports out of ink cassette. Replace the ink cassette and check the Windows print queue.'}
       return {error:'A previous job needs attention. Check the Windows print queue before sending more.'}
+    }
     if(queue.OldestSeconds>=600)return {error:'A print job has been waiting for 10 minutes. Check the printer and the Windows queue.'}
   }
   return {jobs:queue.JobCount}

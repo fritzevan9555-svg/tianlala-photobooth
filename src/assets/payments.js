@@ -144,7 +144,7 @@ async function stopOfflineCheckout(){
         return
       }
       $('payment').close()
-      toast(printerError)
+      toast(printErrorMessage())
       return
     }
     setPayStatus('Printer error. Payment status unknown. Please ask staff and do not pay again.','error')
@@ -185,7 +185,7 @@ async function openPaymentCheckout(kind,copies){
   }
   if(attempt!==payTicket||paidSession||page!=='home')return
   if(kind==='print'){
-    if(!printAvailable()){toast(printerError);return}
+    if(!printAvailable()){toast(printErrorMessage());return}
     payPendingPlan={delivery:kind,copies,printer:salePrinter}
   }else{
     payPendingPlan={delivery:kind,copies:1,printer:''}
@@ -222,7 +222,7 @@ async function openPaymentCheckout(kind,copies){
       const result=await call('printReady',{printer:payPendingPlan.printer,copies,quick:true}).catch(()=>null)
       if(ticket!==payTicket||!$('payment').open)return
       if(!result?.ready||!printAvailable()||salePrinter!==payPendingPlan.printer){
-        setPrintStatus(result?.busy?'busy':'error')
+        setPrintStatus(result?.busy?'busy':'error','',result?.fault||(result?.busy?'busy':''))
         return
       }
     }
@@ -241,9 +241,10 @@ async function openPaymentCheckout(kind,copies){
   }catch(e){
     if(ticket!==payTicket||!$('payment').open)return
     if(kind==='print'&&/Printer error\./i.test(e.message)){
-      setPrintStatus(/too many sheets|still in the queue/i.test(e.message)?'busy':'error')
+      const fault=printFaultKind(e.message)
+      setPrintStatus(fault==='busy'?'busy':'error','',fault)
       $('payment').close()
-      toast(printerError)
+      toast(printErrorMessage(fault))
       return
     }
     $('payRetryBtn').hidden=false
@@ -326,7 +327,10 @@ $('bypassConfirm').onclick=async()=>{
     unlockPaidSession({...info,printer})
     toast(info.source==='cash'?'Cash session started':'Free session started')
   }catch(e){
-    if(/Printer error\./i.test(e.message))setPrintStatus('error')
+    if(/Printer error\./i.test(e.message)){
+      const fault=printFaultKind(e.message)
+      setPrintStatus(fault==='busy'?'busy':'error','',fault)
+    }
     showError(e)
   }finally{bypassSubmitting=false;paintPrinter()}
 }

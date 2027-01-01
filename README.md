@@ -16,7 +16,9 @@
 
 Flashbox is a Windows and Mac photo booth built for Tianlala Serpong. Guests can choose a 6-photo grid, a 4-photo grid or a single photo, retake any shot, decorate the frame, print a full 4 × 6 sheet and save the whole session to a phone. Capture, editing and printing work offline. The official Windows release connects to the shared Serpong download service automatically, so guests can use mobile data.
 
-> **Flashbox 1.5.5** · [Published releases](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases)
+> **Flashbox 1.5.6** · [Published releases](https://github.com/fritzevan9555-svg/tianlala-photobooth/releases)
+>
+> **SELPHY CP1000 paper & ink cassette detection.** Catches out-of-paper and out-of-ink-cassette states reported via Windows `Win32_Printer` error fields (`DetectedErrorState`, `ExtendedDetectedErrorState`, `ExtendedPrinterStatus`), active print-job `PaperOut` flags, and macOS CUPS `-warning` reasons, `marker-levels=0`, and `lpstat -p` alerts. Shows **Printer error** with specific guidance (`Out of paper sheets`, `Out of ink cassette`, or `Paper and ink do not match`) while keeping Digital only open.
 >
 > **Live printer checks.** Flashbox checks the selected printer every five seconds while taking orders. A red **Printer error** banner disables Print + QR and keeps Digital only available. Printing returns after a successful check. Existing interrupted jobs and repeated failures still need staff attention.
 >

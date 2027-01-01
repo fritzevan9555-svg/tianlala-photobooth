@@ -235,7 +235,7 @@ $('copyConfirm').onclick=async()=>{
   const result=await call('printReady',{printer,copies}).catch(()=>null)
   $('copyConfirm').disabled=false
   if(!$('copyPicker').open||generation!==printerGeneration)return
-  if(!result?.ready||printer!==salePrinter)return setPrintStatus(result?.busy?'busy':'error')
+  if(!result?.ready||printer!==salePrinter)return setPrintStatus(result?.busy?'busy':'error','',result?.fault||(result?.busy?'busy':''))
   $('copyPicker').close()
   confirmPrintDelivery(copies)
 }

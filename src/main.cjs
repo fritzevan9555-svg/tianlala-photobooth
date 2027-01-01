@@ -489,7 +489,14 @@ async function request(event, command, value) {
         await checkPrintSale(value,value?.quick?'poll':'sale')
         return {ready:true}
       }catch(e){
-        return {ready:false,busy:/too many sheets|still in the queue/i.test(e.message)}
+        const msg=String(e?.message||e)
+        const busy=/too many sheets|still in the queue/i.test(msg)
+        const fault=busy?'busy'
+          :/paper and ink|mismatch/i.test(msg)?'mismatch'
+          :/out of ink|ink cassette|no ink|ink empty|out of ribbon|ribbon empty|toner/i.test(msg)?'ink'
+          :/out of paper|no paper|paper empty|empty paper|paper out|paper problem|paper cassette|media-empty|media-needed|tray missing|no sheet|out of sheet/i.test(msg)?'paper'
+          :''
+        return {ready:false,busy,fault}
       }
     }
     case 'printers': return printers()
